@@ -15,6 +15,7 @@ from app.api.health import router as health_router
 from app.api.live_clips import router as live_clips_router
 from app.api.media_assets import router as media_assets_router
 from app.api.metrics import router as metrics_router
+from app.api.operations_agents import router as operations_agents_router
 from app.api.rtc import router as rtc_router
 from app.api.tools import router as tools_router
 from app.api.web import router as web_router
@@ -59,6 +60,7 @@ OPENAPI_TAGS = [
     {"name": "电商数据", "description": "模拟商品、库存和订单查询。"},
     {"name": "Agent 工具", "description": "Agent 可发现和调用的业务工具。"},
     {"name": "业务 Agent", "description": "面向电商业务的 Agent 执行入口。"},
+    {"name": "内容运营 Agent", "description": "内容生成与运营分析闭环。"},
 ]
 
 app = FastAPI(
@@ -117,6 +119,7 @@ app.include_router(commerce_router, dependencies=[Depends(viewer_access)])
 app.include_router(tools_router, dependencies=[Depends(viewer_access)])
 app.include_router(agents_router, dependencies=[Depends(service_access)])
 app.include_router(content_agents_router, dependencies=[Depends(service_access)])
+app.include_router(operations_agents_router)
 app.include_router(evaluations_router, dependencies=[Depends(admin_access)])
 app.include_router(data_platform_router, dependencies=[Depends(admin_access)])
 app.include_router(media_assets_router, dependencies=[Depends(service_access)])

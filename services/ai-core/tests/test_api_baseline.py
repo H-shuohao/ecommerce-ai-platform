@@ -183,7 +183,7 @@ class ApiBaselineTests(unittest.TestCase):
         response = self.client.get("/api/v1/data-platform/catalog")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["total_assets"], 5)
+        self.assertEqual(response.json()["total_assets"], 6)
         names = {asset["name"] for asset in response.json()["assets"]}
         self.assertIn("commerce.products", names)
         self.assertIn("ai_core.operational", names)

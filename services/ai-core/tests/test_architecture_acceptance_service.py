@@ -78,6 +78,14 @@ class ArchitectureAcceptanceServiceTests(unittest.IsolatedAsyncioTestCase):
                 "/api/v1/data-platform/releases/commerce": [
                     {"id": "release-1", "is_active": True},
                 ],
+                "/api/v1/data-platform/releases/operations": [
+                    {
+                        "id": "operations-release-1",
+                        "is_active": True,
+                        "quality_score": 100,
+                        "row_count": 14,
+                    },
+                ],
                 "/api/v1/data-platform/cache/commerce": {
                     "size": 1,
                     "hits": 2,
@@ -98,6 +106,29 @@ class ArchitectureAcceptanceServiceTests(unittest.IsolatedAsyncioTestCase):
                 ],
                 "/api/v1/agents/content/drafts": [
                     {"draft_id": "draft-1", "status": "pending"},
+                ],
+                "/api/v1/agents/operations/analyses": [
+                    {
+                        "id": "operations-analysis-1",
+                        "status": "approved",
+                        "model_used": True,
+                        "model_error": None,
+                        "anomalies": [{"metric": "ctr"}],
+                        "suggestions": [{"id": "suggestion-1"}],
+                        "metrics": {
+                            "ctr": 0.01,
+                            "cvr": 0.1,
+                            "cpc": 2.0,
+                            "cpa": 20.0,
+                            "roas": 2.5,
+                            "refund_rate": 0.05,
+                            "inventory_days": 10.0,
+                            "unavailable_reasons": {},
+                        },
+                    },
+                ],
+                "/api/v1/agents/operations/tasks": [
+                    {"id": "operations-task-1", "status": "pending"},
                 ],
                 "/api/v1/assets": {
                     "items": [
@@ -149,7 +180,7 @@ class ArchitectureAcceptanceServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(report.projects), 8)
         self.assertEqual(report.failed_cases, 0)
         self.assertEqual(report.status, "passed_with_warnings")
-        self.assertEqual(report.total_cases, 18)
+        self.assertEqual(report.total_cases, 21)
         self.assertEqual(
             {project.project_id for project in report.projects},
             set(range(1, 9)),

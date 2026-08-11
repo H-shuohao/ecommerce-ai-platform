@@ -46,6 +46,16 @@ class DataPlatformService:
                 ).fetchone()[0]
                 for row in table_rows
             )
+            active_operations = self.db.connection.execute(
+                """
+                SELECT row_count FROM operations_releases
+                WHERE status = 'published' AND is_active = 1
+                ORDER BY created_at DESC LIMIT 1
+                """
+            ).fetchone()
+            operations_record_count = (
+                int(active_operations["row_count"]) if active_operations else 0
+            )
         rag_configured = bool(
             settings.VOLC_AK
             and settings.VOLC_SK
@@ -84,6 +94,14 @@ class DataPlatformService:
                 record_count=operational_record_count,
                 status="available",
                 owner="ai-platform",
+            ),
+            DataAsset(
+                name="operations.performance",
+                source_type="sqlite",
+                description="已通过质量门禁并人工激活的模拟运营表现数据",
+                record_count=operations_record_count,
+                status="available",
+                owner="operations",
             ),
             DataAsset(
                 name="knowledge_base.commerce",

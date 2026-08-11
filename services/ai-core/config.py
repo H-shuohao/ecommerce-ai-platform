@@ -112,6 +112,22 @@ class Config:
         METRIC_ALERT_IN_FLIGHT_WARNING,
         int(os.getenv("METRIC_ALERT_IN_FLIGHT_CRITICAL", "50")),
     )
+    OPS_MAX_UPLOAD_MB = max(1, int(os.getenv("OPS_MAX_UPLOAD_MB", "5")))
+    OPS_MIN_CTR = max(0.0, float(os.getenv("OPS_MIN_CTR", "0.02")))
+    OPS_MIN_CVR = max(0.0, float(os.getenv("OPS_MIN_CVR", "0.015")))
+    OPS_MIN_ROAS = max(0.0, float(os.getenv("OPS_MIN_ROAS", "1.5")))
+    OPS_MAX_REFUND_RATE = max(
+        0.0,
+        float(os.getenv("OPS_MAX_REFUND_RATE", "0.10")),
+    )
+    OPS_MIN_INVENTORY_DAYS = max(
+        0.0,
+        float(os.getenv("OPS_MIN_INVENTORY_DAYS", "3")),
+    )
+    OPS_MAX_INVENTORY_DAYS = max(
+        OPS_MIN_INVENTORY_DAYS,
+        float(os.getenv("OPS_MAX_INVENTORY_DAYS", "60")),
+    )
 
     VOLC_AK = os.getenv("VOLC_ACCESS_KEY")
     VOLC_SK = os.getenv("VOLC_SECRET_KEY")

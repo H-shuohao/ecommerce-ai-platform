@@ -445,6 +445,30 @@ class ArchitectureAcceptanceRunner:
                 },
             )
 
+        async def operations_versions():
+            releases, _ = await self._request_json(
+                "GET",
+                "/api/v1/data-platform/releases/operations",
+            )
+            active = [item for item in releases if item.get("is_active")]
+            if not active:
+                return (
+                    "warning",
+                    "运营数据版本接口可用，但尚无人工激活版本",
+                    {"release_count": len(releases), "active_release_count": 0},
+                )
+            latest = active[0]
+            return (
+                "passed",
+                "运营候选数据已通过发布门禁并存在人工激活版本",
+                {
+                    "release_count": len(releases),
+                    "active_release_id": latest.get("id"),
+                    "quality_score": latest.get("quality_score"),
+                    "row_count": latest.get("row_count"),
+                },
+            )
+
         await self._case(3, "data-catalog", "统一数据资产目录", catalog)
         await self._case(3, "data-quality", "八项数据质量检查", quality)
         await self._case(
@@ -452,6 +476,12 @@ class ArchitectureAcceptanceRunner:
             "data-release-cache",
             "数据版本与缓存观测",
             releases_and_cache,
+        )
+        await self._case(
+            3,
+            "operations-data-governance",
+            "运营数据质量门禁与版本激活",
+            operations_versions,
         )
 
     async def _run_project_4(self, mode: AcceptanceMode) -> None:
@@ -627,7 +657,43 @@ class ArchitectureAcceptanceRunner:
                 },
             )
 
+        async def operations_closed_loop():
+            analyses, _ = await self._request_json(
+                "GET",
+                "/api/v1/agents/operations/analyses?limit=20",
+            )
+            tasks, _ = await self._request_json(
+                "GET",
+                "/api/v1/agents/operations/tasks?limit=100",
+            )
+            if not analyses:
+                return (
+                    "warning",
+                    "运营分析接口可用，但尚无分析报告证据",
+                    {"analysis_count": 0, "task_count": len(tasks)},
+                )
+            latest = analyses[0]
+            return (
+                "passed",
+                "存在确定性指标、异常识别、Agent建议与人工状态记录",
+                {
+                    "analysis_count": len(analyses),
+                    "task_count": len(tasks),
+                    "latest_analysis_id": latest.get("id"),
+                    "latest_status": latest.get("status"),
+                    "model_used": latest.get("model_used"),
+                    "anomaly_count": len(latest.get("anomalies", [])),
+                    "suggestion_count": len(latest.get("suggestions", [])),
+                },
+            )
+
         await self._case(5, "content-history", "内容任务与草稿历史", history)
+        await self._case(
+            5,
+            "operations-agent-loop",
+            "运营分析建议与人工行动闭环",
+            operations_closed_loop,
+        )
         if mode == "full":
             await self._case(
                 5,
@@ -769,6 +835,33 @@ class ArchitectureAcceptanceRunner:
                 },
             )
 
+        async def operations_evidence():
+            body, _ = await self._request_json(
+                "GET",
+                "/api/v1/agents/operations/analyses?limit=1",
+            )
+            if not body:
+                return "warning", "尚无运营闭环验收证据", {"analysis_count": 0}
+            latest = body[0]
+            metrics = latest.get("metrics", {})
+            required = {
+                "ctr", "cvr", "cpc", "cpa", "roas", "refund_rate",
+                "inventory_days", "unavailable_reasons",
+            }
+            if not required.issubset(metrics):
+                raise AssertionError("运营指标证据字段不完整")
+            return (
+                "passed",
+                "运营指标由系统确定性计算，并保留模型使用与降级证据",
+                {
+                    "analysis_id": latest.get("id"),
+                    "status": latest.get("status"),
+                    "model_used": latest.get("model_used"),
+                    "model_error": latest.get("model_error"),
+                    "metric_fields": sorted(required),
+                },
+            )
+
         async def active_evaluation():
             body, _ = await self._request_json(
                 "POST",
@@ -805,6 +898,12 @@ class ArchitectureAcceptanceRunner:
             "observability-alerts",
             "HTTP 指标与告警检查",
             alerts,
+        )
+        await self._case(
+            8,
+            "operations-deterministic-evidence",
+            "运营指标确定性与模型降级证据",
+            operations_evidence,
         )
         if run_evaluation:
             await self._case(

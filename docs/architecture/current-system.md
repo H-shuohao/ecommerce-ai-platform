@@ -151,10 +151,31 @@ MCP Server (Streamable HTTP /mcp/)
    └─ presales_assistant
 ```
 
+## 运营分析人工闭环
+
+```mermaid
+flowchart LR
+    CSV["模拟运营CSV"] --> Staging["Staging候选区"]
+    Staging --> Quality{"8项规则通过?"}
+    Quality -- "否" --> Stop["阻断且保留问题报告"]
+    Quality -- "是" --> Release["发布新版本"]
+    Release --> Activate["管理员人工激活"]
+    Activate --> Metrics["Python计算7项指标"]
+    Metrics --> Rules["阈值异常识别"]
+    Rules --> Agent["运营Agent解释与排序"]
+    Agent --> Review{"人工审核"}
+    Review -- "驳回" --> Archive["保存审核记录"]
+    Review -- "批准" --> Task["运营行动任务"]
+    Task --> Followup["导入后续数据版本"]
+    Followup --> Compare["同业务范围效果复盘"]
+```
+
+这条链路没有让大模型自行计算CTR、ROAS等指标，也不会让建议直接修改预算、库存或发布内容。模型只解释系统事实；模型不可用或结构化输出校验失败时返回规则建议，并保留降级原因。
+
 ## 如何讲这张图
 
 面试时先讲主链路，不要逐个念技术名词：
 
-> 用户通过网页、REST或语音入口访问 FastAPI。售前 Agent 使用大模型做工具规划，通过统一 ToolRegistry 查询商品、库存和订单，必要时结合 RAG，再由大模型组织回答。会话、工具调用、运行耗时和评测结果进入 SQLite。数据中台负责数据目录、质量校验、发布和回滚。相同业务工具还通过标准 MCP Server 提供给外部 Agent 客户端。服务最终使用 Docker Compose 进行标准化启动和健康检查。
+> 用户通过网页、REST或语音入口访问 FastAPI。售前 Agent 使用大模型做工具规划，通过统一 ToolRegistry 查询商品、库存和订单，必要时结合 RAG，再由大模型组织回答。会话、工具调用、运行耗时和评测结果进入 SQLite。数据中台负责商品及运营数据的数据目录、质量校验、发布、人工激活和回滚；运营Agent在确定性指标之上生成建议，再经过人工审核、行动任务和后续数据复盘形成闭环。相同业务工具还通过标准 MCP Server 提供给外部 Agent 客户端。服务最终使用 Docker Compose 进行标准化启动和健康检查。
 
 然后根据面试官追问，再展开 Agent Loop、数据中台、MCP或评测模块。

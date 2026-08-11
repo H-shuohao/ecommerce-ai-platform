@@ -86,7 +86,7 @@ class McpServerTests(unittest.TestCase):
             )
             self.assertEqual(catalog.status_code, 200)
             catalog_text = catalog.json()["result"]["contents"][0]["text"]
-            self.assertIn('"total_assets": 5', catalog_text)
+            self.assertIn('"total_assets": 6', catalog_text)
             self.assertIn("commerce.products", catalog_text)
 
             prompts = client.post(

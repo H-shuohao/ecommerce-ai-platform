@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小懒 AI · 运营分析台</title>
+    <link rel="stylesheet" href="/static/operations.css?v=20260812-1" />
+  </head>
+  <body>
+    <main class="workspace">
+      <header class="masthead">
+        <div>
+          <p class="eyebrow">ECOMMERCE AI · OPERATIONS CONTROL ROOM</p>
+          <h1>运营分析台</h1>
+          <p class="lede">数据先过质量门，再让 Agent 给建议。所有行动都由人确认。</p>
+        </div>
+        <div class="auth-box">
+          <label for="api-key">本次会话 API Key</label>
+          <div><input id="api-key" type="password" autocomplete="off" placeholder="本地关闭认证时留空" /><button id="save-key" type="button">应用</button></div>
+        </div>
+      </header>
+
+      <nav class="pipeline" aria-label="运营闭环">
+        <span class="active">01 候选数据</span><i></i><span>02 质量门禁</span><i></i><span>03 指标与异常</span><i></i><span>04 人工决策</span><i></i><span>05 效果复盘</span>
+      </nav>
+
+      <div id="notice" class="notice" role="status" aria-live="polite">准备就绪。先上传UTF-8格式的运营CSV。</div>
+
+      <section class="grid top-grid">
+        <article class="panel import-panel">
+          <header><p class="step">数据入口</p><h2>上传候选版本</h2></header>
+          <form id="upload-form">
+            <label class="dropzone" for="csv-file">
+              <strong>选择运营CSV</strong>
+              <span>字段、类型和业务关系会经过8项规则检查</span>
+              <input id="csv-file" type="file" accept=".csv,text/csv" required />
+            </label>
+            <button class="primary" type="submit">上传并质检</button>
+          </form>
+          <div id="quality-empty" class="empty">还没有候选数据</div>
+          <div id="quality-result" hidden></div>
+        </article>
+
+        <article class="panel release-panel">
+          <header><p class="step">可信版本</p><h2>发布与激活</h2></header>
+          <div id="release-list" class="stack"><div class="empty">尚未发布运营数据</div></div>
+        </article>
+      </section>
+
+      <section class="panel analysis-panel">
+        <header class="analysis-head">
+          <div><p class="step">Agent分析</p><h2>数字由代码计算，建议由模型解释</h2></div>
+          <form id="analysis-form" class="analysis-controls">
+            <label>分组<select id="group-by"><option value="overall">整体</option><option value="platform">平台</option><option value="campaign">活动</option><option value="product">商品</option></select></label>
+            <button class="primary" type="submit">运行分析</button>
+          </form>
+        </header>
+        <div id="analysis-empty" class="empty wide">激活运营数据版本后，可以生成指标、异常和行动建议。</div>
+        <div id="analysis-result" hidden>
+          <div id="metric-grid" class="metric-grid"></div>
+          <div class="analysis-columns">
+            <div><h3>异常雷达</h3><div id="anomaly-list" class="stack"></div></div>
+            <div><h3>Agent建议</h3><p id="agent-summary" class="summary"></p><div id="suggestion-list" class="stack"></div><div class="review-actions"><button id="approve-analysis" class="primary" type="button">批准所选建议</button><button id="reject-analysis" class="ghost danger" type="button">驳回报告</button></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel tasks-panel">
+        <header><p class="step">行动与复盘</p><h2>从建议到可验证结果</h2></header>
+        <div id="task-list" class="task-grid"><div class="empty wide">批准建议后，行动任务会出现在这里。</div></div>
+      </section>
+    </main>
+    <script src="/static/operations.js?v=20260812-1" defer></script>
+  </body>
+</html>
