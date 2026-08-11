@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 from pathlib import Path
 from typing import Protocol
+from uuid import uuid4
 
 import httpx
 
@@ -115,6 +117,163 @@ class OpenAICompatibleASRProvider:
         return segments
 
 
+class VolcengineTurboASRProvider:
+    """Transcribe local audio with Volcano Engine's BigASR turbo API."""
+
+    SUCCESS_CODE = "20000000"
+    MAX_AUDIO_BYTES = 100 * 1024 * 1024
+
+    def __init__(
+        self,
+        *,
+        api_url: str = settings.ASR_VOLC_API_URL,
+        api_key: str = settings.ASR_VOLC_API_KEY,
+        app_id: str = settings.ASR_VOLC_APP_ID,
+        access_token: str = settings.ASR_VOLC_ACCESS_TOKEN,
+        resource_id: str = settings.ASR_VOLC_RESOURCE_ID,
+        timeout_seconds: float = settings.ASR_TIMEOUT_SECONDS,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self.api_url = api_url
+        self.api_key = api_key
+        self.app_id = app_id
+        self.access_token = access_token
+        self.resource_id = resource_id
+        self.timeout_seconds = timeout_seconds
+        self.transport = transport
+
+    def _headers(self) -> dict[str, str]:
+        headers = {
+            "X-Api-Resource-Id": self.resource_id,
+            "X-Api-Request-Id": str(uuid4()),
+            "X-Api-Sequence": "-1",
+        }
+        if self.api_key:
+            headers["X-Api-Key"] = self.api_key
+            return headers
+        if self.app_id and self.access_token:
+            headers["X-Api-App-Key"] = self.app_id
+            headers["X-Api-Access-Key"] = self.access_token
+            return headers
+        raise ASRUnavailableError(
+            "火山引擎批量 ASR 尚未配置：新版控制台请设置 "
+            "ASR_VOLC_API_KEY；旧版控制台请设置 "
+            "ASR_VOLC_APP_ID 和 ASR_VOLC_ACCESS_TOKEN"
+        )
+
+    async def transcribe(
+        self,
+        audio_path: Path,
+        *,
+        language: str,
+    ) -> list[TranscriptSegment]:
+        del language  # The default BigASR model supports Chinese/English mixing.
+        try:
+            audio_size = audio_path.stat().st_size
+            if audio_size <= 0:
+                raise ASRTranscriptionError("待识别的音频文件为空")
+            if audio_size > self.MAX_AUDIO_BYTES:
+                raise ASRTranscriptionError(
+                    "音频文件超过火山引擎极速版 100MB 限制；"
+                    "请缩短视频或改用 URL/异步录音文件识别"
+                )
+            audio_data = await asyncio.to_thread(audio_path.read_bytes)
+        except OSError as error:
+            raise ASRTranscriptionError(f"读取待识别音频失败: {error}") from error
+
+        uid = self.app_id or self.api_key
+        payload = {
+            "user": {"uid": uid},
+            "audio": {
+                "data": base64.b64encode(audio_data).decode("ascii"),
+            },
+            "request": {
+                "model_name": "bigmodel",
+                "enable_itn": True,
+                "enable_punc": True,
+                "enable_ddc": True,
+            },
+        }
+        try:
+            async with httpx.AsyncClient(
+                timeout=self.timeout_seconds,
+                transport=self.transport,
+            ) as client:
+                response = await client.post(
+                    self.api_url,
+                    headers=self._headers(),
+                    json=payload,
+                )
+        except httpx.HTTPError as error:
+            raise ASRTranscriptionError(
+                f"调用火山引擎批量 ASR 失败: {error}"
+            ) from error
+
+        if response.status_code >= 400:
+            detail = response.text.strip()
+            raise ASRTranscriptionError(
+                f"火山引擎批量 ASR 返回 HTTP {response.status_code}: "
+                f"{detail[:500] or '未知错误'}"
+            )
+        status_code = response.headers.get("X-Api-Status-Code", "")
+        status_message = response.headers.get("X-Api-Message", "")
+        log_id = response.headers.get("X-Tt-Logid", "")
+        if status_code != self.SUCCESS_CODE:
+            diagnostics = ", ".join(
+                item
+                for item in (
+                    f"状态码={status_code or '缺失'}",
+                    f"消息={status_message}" if status_message else "",
+                    f"log_id={log_id}" if log_id else "",
+                )
+                if item
+            )
+            raise ASRTranscriptionError(
+                f"火山引擎批量 ASR 识别失败（{diagnostics}）"
+            )
+
+        try:
+            body = response.json()
+        except ValueError as error:
+            raise ASRTranscriptionError(
+                "火山引擎批量 ASR 没有返回有效 JSON"
+            ) from error
+        result = body.get("result")
+        raw_utterances = (
+            result.get("utterances") if isinstance(result, dict) else None
+        )
+        if not isinstance(raw_utterances, list):
+            raise ASRTranscriptionError(
+                "火山引擎批量 ASR 未返回 utterances 分句时间戳"
+            )
+
+        segments: list[TranscriptSegment] = []
+        for item in raw_utterances:
+            if not isinstance(item, dict):
+                continue
+            text = str(item.get("text", "")).strip()
+            if not text:
+                continue
+            try:
+                start_seconds = float(item["start_time"]) / 1000
+                end_seconds = float(item["end_time"]) / 1000
+                segment = TranscriptSegment(
+                    start_seconds=start_seconds,
+                    end_seconds=end_seconds,
+                    text=text,
+                )
+            except (KeyError, TypeError, ValueError) as error:
+                raise ASRTranscriptionError(
+                    "火山引擎批量 ASR 返回了无效的分句时间戳"
+                ) from error
+            segments.append(segment)
+        if not segments:
+            raise ASRTranscriptionError(
+                "火山引擎批量 ASR 没有识别出有效语音"
+            )
+        return segments
+
+
 class DisabledASRProvider:
     async def transcribe(
         self,
@@ -125,11 +284,13 @@ class DisabledASRProvider:
         del audio_path, language
         raise ASRUnavailableError(
             "直播回放没有手工转写，且批量 ASR 未启用；"
-            "请配置 ASR_PROVIDER=openai-compatible"
+            "请配置 ASR_PROVIDER=volcengine-turbo 或 openai-compatible"
         )
 
 
 def build_asr_provider() -> ASRProvider:
+    if settings.ASR_PROVIDER == "volcengine-turbo":
+        return VolcengineTurboASRProvider()
     if settings.ASR_PROVIDER == "openai-compatible":
         return OpenAICompatibleASRProvider()
     if settings.ASR_PROVIDER == "disabled":

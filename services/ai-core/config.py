@@ -66,6 +66,20 @@ class Config:
     ASR_API_URL = os.getenv("ASR_API_URL", "").strip()
     ASR_API_KEY = os.getenv("ASR_API_KEY", "").strip()
     ASR_MODEL = os.getenv("ASR_MODEL", "whisper-1").strip() or "whisper-1"
+    ASR_VOLC_API_KEY = os.getenv("ASR_VOLC_API_KEY", "").strip()
+    ASR_VOLC_APP_ID = os.getenv("ASR_VOLC_APP_ID", "").strip()
+    ASR_VOLC_ACCESS_TOKEN = os.getenv("ASR_VOLC_ACCESS_TOKEN", "").strip()
+    ASR_VOLC_RESOURCE_ID = (
+        os.getenv("ASR_VOLC_RESOURCE_ID", "volc.bigasr.auc_turbo").strip()
+        or "volc.bigasr.auc_turbo"
+    )
+    ASR_VOLC_API_URL = (
+        os.getenv(
+            "ASR_VOLC_API_URL",
+            "https://openspeech.bytedance.com/api/v3/auc/bigmodel/recognize/flash",
+        ).strip()
+        or "https://openspeech.bytedance.com/api/v3/auc/bigmodel/recognize/flash"
+    )
     ASR_TIMEOUT_SECONDS = max(
         1.0,
         float(os.getenv("ASR_TIMEOUT_SECONDS", "180")),

@@ -103,16 +103,39 @@ POST /api/v1/agents/live-clips/pipelines/{job_id}/retry
 
 当前Worker运行在FastAPI单进程内，适合个人作品集和单机演示。多实例生产
 环境应把任务执行升级到Redis/Celery、RQ或其他独立任务队列。批量ASR
-通过OpenAI兼容的音频转写接口接入，实际运行前需设置：
+推荐接入火山引擎大模型录音文件极速版。新版控制台使用API Key：
 
 ```text
-ASR_PROVIDER=openai-compatible
-ASR_API_URL=https://服务商地址/v1/audio/transcriptions
-ASR_API_KEY=真实密钥
-ASR_MODEL=服务商支持的模型名
+ASR_PROVIDER=volcengine-turbo
+ASR_VOLC_API_KEY=真实密钥
 ```
 
+旧版控制台使用APP ID和Access Token：
+
+```text
+ASR_PROVIDER=volcengine-turbo
+ASR_VOLC_APP_ID=真实应用编号
+ASR_VOLC_ACCESS_TOKEN=真实访问令牌
+ASR_VOLC_RESOURCE_ID=volc.bigasr.auc_turbo
+```
+
+Provider会把FFmpeg提取的WAV编码为Base64，调用火山引擎极速识别接口，
+再把返回的`utterances.start_time/end_time`从毫秒转换为流水线统一使用的
+秒数。极速版单个音频不能超过100MB；文件更大或大规模低时效任务应升级为
+TOS临时URL加标准版/闲时版异步提交查询。
+
+项目仍保留`ASR_PROVIDER=openai-compatible`作为其他服务商的可替换实现。
 `ASR_APP_ID`属于RTC实时房间ASR，不能代替上述直播回放批量ASR凭证。
+
+可以先用一段本地真人语音或视频独立验证Provider：
+
+```powershell
+cd services\ai-core
+.\.venv\Scripts\python.exe scripts\test_real_asr.py "D:\你的测试视频.mp4"
+```
+
+成功结果会显示Provider名称、分段数量以及每句话的开始时间、结束时间和
+识别文字，不会打印ASR密钥。
 
 ## 真实端到端验证
 
