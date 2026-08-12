@@ -1,4 +1,5 @@
 import unittest
+import sqlite3
 from datetime import date
 from unittest.mock import patch
 
@@ -179,6 +180,36 @@ class OperationsWorkflowTests(unittest.IsolatedAsyncioTestCase):
         )
         return self.repository.publish(staging.id)
 
+    async def create_approved_task(self):
+        release = self.publish(
+            [
+                record(
+                    impressions=10000,
+                    clicks=50,
+                    spend=1000,
+                    orders=1,
+                    revenue=100,
+                    refunds=1,
+                    ending_inventory=100,
+                )
+            ]
+        )
+        self.repository.activate(release.id)
+        with patch(
+            "services.operations_analysis_service.llm_service.complete",
+            side_effect=RuntimeError("model offline"),
+        ):
+            analysis = await self.service.create(
+                OperationsAnalysisRequest(release_id=release.id)
+            )
+        reviewed = self.service.review(
+            analysis.id,
+            action="approved",
+            selected_suggestion_ids=[analysis.suggestions[0].id],
+            comment="通过",
+        )
+        return release, reviewed.created_tasks[0]
+
     def test_publish_activate_and_rollback(self) -> None:
         first = self.publish([record()])
         second = self.publish([record(ending_inventory=8)])
@@ -232,6 +263,99 @@ class OperationsWorkflowTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(completed.status, "completed")
         self.assertIsNotNone(completed.result_delta)
+
+    async def test_task_exposes_baseline_and_rejects_same_release_for_review(self) -> None:
+        baseline, task = await self.create_approved_task()
+        self.assertEqual(task.baseline_release_id, baseline.id)
+
+        with self.assertRaisesRegex(ValueError, "基线数据版本"):
+            self.service.complete_task(
+                task.id,
+                measurement_release_id=baseline.id,
+                result_note="错误地重复使用基线",
+            )
+
+        unchanged = self.repository.get_task(task.id)
+        self.assertEqual(unchanged.status, "todo")
+        self.assertIsNone(unchanged.measurement_release_id)
+
+    async def test_task_state_machine_blocks_rollbacks_and_terminal_changes(self) -> None:
+        _, task = await self.create_approved_task()
+        in_progress = self.repository.update_task_status(task.id, "in_progress")
+        self.assertEqual(in_progress.status, "in_progress")
+
+        with self.assertRaisesRegex(ValueError, "不允许从 in_progress"):
+            self.repository.update_task_status(task.id, "todo")
+
+        cancelled = self.repository.update_task_status(task.id, "cancelled")
+        self.assertEqual(cancelled.status, "cancelled")
+        with self.assertRaisesRegex(ValueError, "终态"):
+            self.repository.update_task_status(task.id, "in_progress")
+
+    async def test_completion_requires_a_new_active_release(self) -> None:
+        _, task = await self.create_approved_task()
+        inactive_measurement = self.publish([record(clicks=100, orders=20)])
+
+        with self.assertRaisesRegex(ValueError, "当前人工激活"):
+            self.service.complete_task(
+                task.id,
+                measurement_release_id=inactive_measurement.id,
+                result_note="这个版本还没有激活",
+            )
+        self.assertEqual(self.repository.get_task(task.id).status, "todo")
+
+    async def test_completed_task_cannot_be_completed_twice(self) -> None:
+        _, task = await self.create_approved_task()
+        measurement = self.publish([record(clicks=100, orders=20)])
+        self.repository.activate(measurement.id)
+        completed = self.service.complete_task(
+            task.id,
+            measurement_release_id=measurement.id,
+            result_note="首次复盘",
+        )
+        self.assertEqual(completed.status, "completed")
+
+        with self.assertRaisesRegex(ValueError, "不能再次完成"):
+            self.service.complete_task(
+                task.id,
+                measurement_release_id=measurement.id,
+                result_note="重复复盘",
+            )
+
+    async def test_reset_is_atomic_when_a_delete_fails(self) -> None:
+        _, task = await self.create_approved_task()
+        before = {
+            table: self.db.connection.execute(
+                f"SELECT COUNT(*) FROM {table}"
+            ).fetchone()[0]
+            for table in (
+                "operations_tasks",
+                "operations_analyses",
+                "operations_releases",
+                "operations_staging",
+            )
+        }
+        self.db.connection.execute(
+            """
+            CREATE TRIGGER fail_operations_release_delete
+            BEFORE DELETE ON operations_releases
+            BEGIN
+                SELECT RAISE(ABORT, 'forced reset failure');
+            END
+            """
+        )
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.repository.reset_demo_data()
+
+        after = {
+            table: self.db.connection.execute(
+                f"SELECT COUNT(*) FROM {table}"
+            ).fetchone()[0]
+            for table in before
+        }
+        self.assertEqual(after, before)
+        self.assertEqual(self.repository.get_task(task.id).status, "todo")
 
     @patch("services.operations_analysis_service.llm_service.complete")
     async def test_valid_model_json_is_used(self, complete) -> None:

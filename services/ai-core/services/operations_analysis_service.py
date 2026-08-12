@@ -253,6 +253,8 @@ class OperationsAnalysisService:
         if task.status in {"completed", "cancelled"}:
             raise ValueError("已完成或已取消的任务不能再次完成")
         analysis = self.repository.get_analysis(task.analysis_id)
+        if measurement_release_id == task.baseline_release_id:
+            raise ValueError("不能使用任务的基线数据版本进行效果复盘，请先激活新的运营数据版本")
         loaded = self.repository.get_release(measurement_release_id)
         if analysis is None or loaded is None:
             raise KeyError("复盘所需的报告或数据版本不存在")

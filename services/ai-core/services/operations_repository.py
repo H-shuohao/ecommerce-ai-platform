@@ -320,8 +320,14 @@ class OperationsRepository:
             return None
         return self.get_analysis(analysis_id)
 
-    @staticmethod
-    def _task_model(row) -> OperationsTask:
+    def _task_model(self, row) -> OperationsTask:
+        with self.db.lock:
+            analysis_row = self.db.connection.execute(
+                "SELECT release_id FROM operations_analyses WHERE id = ?",
+                (row["analysis_id"],),
+            ).fetchone()
+        if analysis_row is None:
+            raise RuntimeError("运营任务关联的分析报告不存在")
         return OperationsTask(
             id=row["id"],
             analysis_id=row["analysis_id"],
@@ -330,6 +336,7 @@ class OperationsRepository:
             action_type=row["action_type"],
             scope_key=row["scope_key"],
             status=row["status"],
+            baseline_release_id=analysis_row["release_id"],
             baseline_metrics=OperationsMetrics.model_validate_json(
                 row["baseline_metrics_json"]
             ),
@@ -417,18 +424,50 @@ class OperationsRepository:
         return [self._task_model(row) for row in rows]
 
     def update_task_status(self, task_id: str, status: str) -> OperationsTask | None:
+        allowed_transitions = {
+            "todo": {"in_progress", "cancelled"},
+            "in_progress": {"cancelled"},
+        }
         now = _now()
         with self.db.lock, self.db.connection:
+            current = self.db.connection.execute(
+                "SELECT status FROM operations_tasks WHERE id = ?",
+                (task_id,),
+            ).fetchone()
+            if current is None:
+                return None
+            current_status = current["status"]
+            if current_status in {"completed", "cancelled"}:
+                raise ValueError("已完成或已取消的任务属于终态，不能再次修改")
+            if status not in allowed_transitions.get(current_status, set()):
+                raise ValueError(f"不允许从 {current_status} 变更为 {status}")
             cursor = self.db.connection.execute(
                 """
                 UPDATE operations_tasks SET status = ?, updated_at = ?
-                WHERE id = ? AND status NOT IN ('completed', 'cancelled')
+                WHERE id = ? AND status = ?
                 """,
-                (status, now, task_id),
+                (status, now, task_id, current_status),
             )
         if cursor.rowcount == 0:
             return None
         return self.get_task(task_id)
+
+    def reset_demo_data(self) -> dict[str, int]:
+        table_keys = (
+            ("operations_tasks", "deleted_tasks"),
+            ("operations_analyses", "deleted_analyses"),
+            ("operations_releases", "deleted_releases"),
+            ("operations_staging", "deleted_staging"),
+        )
+        deleted: dict[str, int] = {}
+        with self.db.lock, self.db.connection:
+            for table, key in table_keys:
+                row = self.db.connection.execute(
+                    f"SELECT COUNT(*) AS total FROM {table}"
+                ).fetchone()
+                deleted[key] = int(row["total"])
+                self.db.connection.execute(f"DELETE FROM {table}")
+        return deleted
 
     def complete_task(
         self,

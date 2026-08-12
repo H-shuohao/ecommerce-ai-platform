@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>小懒 AI · 运营分析台</title>
-    <link rel="stylesheet" href="/static/operations.css?v=20260812-1" />
+    <link rel="stylesheet" href="/static/operations.css?v=20260812-2" />
   </head>
   <body>
     <main class="workspace">
@@ -69,7 +69,28 @@
         <header><p class="step">行动与复盘</p><h2>从建议到可验证结果</h2></header>
         <div id="task-list" class="task-grid"><div class="empty wide">批准建议后，行动任务会出现在这里。</div></div>
       </section>
+
+      <section class="panel maintenance-panel">
+        <div>
+          <p class="step">演示环境维护</p>
+          <h2>重置运营闭环数据</h2>
+          <p>仅清除候选数据、发布版本、分析报告和行动任务，不影响商品、订单、会话、评测和素材数据。</p>
+        </div>
+        <button id="open-reset-dialog" class="ghost danger" type="button">重置运营演示数据</button>
+      </section>
     </main>
-    <script src="/static/operations.js?v=20260812-1" defer></script>
+
+    <dialog id="reset-dialog" class="confirm-dialog">
+      <form method="dialog">
+        <p class="step">不可撤销操作</p>
+        <h2>确认清空运营闭环数据？</h2>
+        <p>当前候选版本、发布历史、分析报告和行动任务都会删除，其他项目数据不受影响。</p>
+        <div class="dialog-actions">
+          <button value="cancel" class="ghost" type="submit">保留数据</button>
+          <button id="confirm-reset" value="default" class="primary destructive" type="button">确认重置</button>
+        </div>
+      </form>
+    </dialog>
+    <script src="/static/operations.js?v=20260812-2" defer></script>
   </body>
 </html>

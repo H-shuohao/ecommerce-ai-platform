@@ -1,5 +1,7 @@
 const state = { stagingId: null, releases: [], analysis: null, tasks: [] };
 const $ = (selector) => document.querySelector(selector);
+const taskStatusLabels = { todo: "待处理", in_progress: "进行中", completed: "已完成", cancelled: "已取消" };
+const taskStatusClasses = { todo: "status-todo", in_progress: "status-in-progress", completed: "status-completed", cancelled: "status-cancelled" };
 
 function headers(json = false) {
   const value = sessionStorage.getItem("operations_api_key") || "";
@@ -42,8 +44,14 @@ function renderAnalysis(analysis) {
 }
 function renderTasks() {
   const root = $("#task-list"); if (!state.tasks.length) { root.innerHTML = '<div class="empty wide">批准建议后，行动任务会出现在这里。</div>'; return; }
-  const releaseOptions = state.releases.filter(item => item.is_active).map(item => `<option value="${item.id}">${item.version_hash}（当前激活）</option>`).join("");
-  root.innerHTML = state.tasks.map(task => `<article class="task"><div class="task-head"><strong>${escapeHtml(task.title)}</strong><span class="badge">${task.status}</span></div><p>${escapeHtml(task.scope_key)} · ${escapeHtml(task.action_type)}</p>${task.status === "completed" ? `<p class="delta">复盘差异：ROAS ${task.result_delta?.roas ?? "-"}，CVR ${task.result_delta?.cvr ?? "-"}</p><p>${escapeHtml(task.result_note || "")}</p>` : task.status === "cancelled" ? "" : `<div class="task-controls"><button class="ghost task-progress" data-id="${task.id}">标记进行中</button><button class="ghost danger task-cancel" data-id="${task.id}">取消</button></div><div class="effect-form"><select data-release>${releaseOptions}</select><input data-note placeholder="填写执行结果备注" /><button class="primary task-complete" data-id="${task.id}">完成并复盘</button></div>`}</article>`).join("");
+  root.innerHTML = state.tasks.map(task => {
+    const activeMeasurement = state.releases.find(item => item.is_active && item.status === "published" && item.id !== task.baseline_release_id);
+    const releaseOptions = activeMeasurement ? `<option value="${activeMeasurement.id}">${activeMeasurement.version_hash}（当前激活的新版本）</option>` : '<option value="">暂无可用于复盘的新版本</option>';
+    const progressButton = task.status === "todo" ? `<button class="ghost task-progress" data-id="${task.id}">标记进行中</button>` : "";
+    const effectHint = activeMeasurement ? "" : '<p class="effect-hint">请先上传、发布并激活不同于基线的优化后数据版本。</p>';
+    const controls = task.status === "completed" ? `<p class="delta">复盘差异：ROAS ${task.result_delta?.roas ?? "-"}，CVR ${task.result_delta?.cvr ?? "-"}</p><p>${escapeHtml(task.result_note || "")}</p>` : task.status === "cancelled" ? "" : `<div class="task-controls">${progressButton}<button class="ghost danger task-cancel" data-id="${task.id}">取消任务</button></div><div class="effect-form"><select data-release ${activeMeasurement ? "" : "disabled"}>${releaseOptions}</select><input data-note placeholder="填写执行结果备注" /><button class="primary task-complete" data-id="${task.id}" ${activeMeasurement ? "" : "disabled"}>完成并复盘</button>${effectHint}</div>`;
+    return `<article class="task"><div class="task-head"><strong>${escapeHtml(task.title)}</strong><span class="badge ${taskStatusClasses[task.status] || ""}">${taskStatusLabels[task.status] || task.status}</span></div><p>${escapeHtml(task.scope_key)} · ${escapeHtml(task.action_type)}</p>${controls}</article>`;
+  }).join("");
   root.querySelectorAll(".task-progress").forEach(button => button.addEventListener("click", () => updateTask(button.dataset.id, "in_progress")));
   root.querySelectorAll(".task-cancel").forEach(button => button.addEventListener("click", () => updateTask(button.dataset.id, "cancelled")));
   root.querySelectorAll(".task-complete").forEach(button => button.addEventListener("click", () => completeTask(button)));
@@ -57,11 +65,24 @@ async function activateRelease(id) { try { await api(`/api/v1/data-platform/rele
 async function updateTask(id, status) { try { await api(`/api/v1/agents/operations/tasks/${id}`, { method: "PATCH", headers: headers(true), body: JSON.stringify({ status }) }); await loadTasks(); } catch (error) { notice(error.message, true); } }
 async function completeTask(button) { const card = button.closest(".task"); const releaseId = card.querySelector("[data-release]").value; const note = card.querySelector("[data-note]").value.trim(); if (!note) { notice("完成任务前需要填写复盘备注。", true); return; } try { await api(`/api/v1/agents/operations/tasks/${button.dataset.id}/complete`, { method: "POST", headers: headers(true), body: JSON.stringify({ measurement_release_id: releaseId, result_note: note }) }); notice("任务已完成，效果差异已经保存。"); await loadTasks(); } catch (error) { notice(error.message, true); } }
 
+async function resetOperationsDemo() {
+  const button = $("#confirm-reset"); button.disabled = true;
+  try {
+    const result = await api("/api/v1/agents/operations/demo/reset", { method: "POST", headers: headers(true), body: JSON.stringify({ confirmation: "RESET_OPERATIONS_DEMO" }) });
+    state.stagingId = null; state.releases = []; state.analysis = null; state.tasks = [];
+    $("#reset-dialog").close();
+    notice(`运营演示数据已重置：候选${result.deleted_staging}条、版本${result.deleted_releases}条、报告${result.deleted_analyses}条、任务${result.deleted_tasks}条。`);
+    window.setTimeout(() => window.location.reload(), 900);
+  } catch (error) { button.disabled = false; notice(error.message, true); }
+}
+
 $("#save-key").addEventListener("click", async () => { const value = $("#api-key").value.trim(); if (value) sessionStorage.setItem("operations_api_key", value); else sessionStorage.removeItem("operations_api_key"); notice("API Key仅在当前浏览器会话中使用。"); await bootstrap(); });
 $("#upload-form").addEventListener("submit", async event => { event.preventDefault(); const file = $("#csv-file").files[0]; if (!file) return; const form = new FormData(); form.append("file", file); try { notice("正在上传并执行8项质量检查…"); const staging = await api("/api/v1/data-platform/staging/operations/import", { method: "POST", headers: headers(), body: form }); state.stagingId = staging.id; renderQuality(staging); notice(staging.ready_to_publish ? "质量检查通过，可以发布。" : "质量检查未通过，请根据问题修复CSV后重新上传。", !staging.ready_to_publish); } catch (error) { notice(error.message, true); } });
 $("#analysis-form").addEventListener("submit", async event => { event.preventDefault(); try { notice("正在计算指标并生成运营建议…"); const analysis = await api("/api/v1/agents/operations/analyses", { method: "POST", headers: headers(true), body: JSON.stringify({ group_by: $("#group-by").value }) }); renderAnalysis(analysis); notice(`分析完成：发现${analysis.anomalies.length}项异常。`); } catch (error) { notice(error.message, true); } });
 $("#approve-analysis").addEventListener("click", async () => { const ids = [...document.querySelectorAll('#suggestion-list input:checked')].map(node => node.value); try { const result = await api(`/api/v1/agents/operations/analyses/${state.analysis.id}/review`, { method: "POST", headers: headers(true), body: JSON.stringify({ action: "approved", selected_suggestion_ids: ids, comment: "运营看板人工审核通过" }) }); renderAnalysis(result.analysis); notice(`报告已批准，创建${result.created_tasks.length}个行动任务。`); await loadTasks(); } catch (error) { notice(error.message, true); } });
 $("#reject-analysis").addEventListener("click", async () => { try { const result = await api(`/api/v1/agents/operations/analyses/${state.analysis.id}/review`, { method: "POST", headers: headers(true), body: JSON.stringify({ action: "rejected", selected_suggestion_ids: [], comment: "运营看板人工驳回" }) }); renderAnalysis(result.analysis); notice("报告已驳回，不会创建行动任务。"); } catch (error) { notice(error.message, true); } });
+$("#open-reset-dialog").addEventListener("click", () => $("#reset-dialog").showModal());
+$("#confirm-reset").addEventListener("click", resetOperationsDemo);
 
 async function bootstrap() { try { await Promise.all([loadReleases(), loadTasks(), loadAnalyses()]); notice("运营闭环数据已加载。"); } catch (error) { notice(`${error.message}。如果已启用认证，请填写相应API Key。`, true); } }
 bootstrap();

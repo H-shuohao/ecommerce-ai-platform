@@ -55,6 +55,10 @@ h1 { margin: 0; font-size: clamp(38px, 5vw, 66px); line-height: 1; letter-spacin
 .release-top, .task-head { display: flex; justify-content: space-between; gap: 12px; }
 .badge { display: inline-flex; align-items: center; padding: 4px 8px; border-radius: 99px; background: var(--mint); color: var(--green-dark); font: 11px var(--mono); }
 .badge.blocked, .badge.critical { background: #f4d9d4; color: var(--red); }
+.badge.status-todo { background: #edf0eb; color: #4f5d55; }
+.badge.status-in-progress { background: #e5edf7; color: #315f8c; }
+.badge.status-completed { background: var(--mint); color: var(--green-dark); }
+.badge.status-cancelled { background: #f1e7e4; color: var(--red); }
 .release p, .anomaly p, .suggestion p, .task p { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
 .release button { margin-top: 10px; }
 .analysis-panel, .tasks-panel { margin-top: 18px; }
@@ -77,8 +81,20 @@ select, .task input { display: block; min-height: 42px; padding: 0 12px; border:
 .task-controls, .effect-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .effect-form input { flex: 1; min-width: 160px; }
 .delta { font-family: var(--mono); color: var(--green-dark) !important; }
+.effect-hint { width: 100%; margin: 0 !important; color: var(--amber) !important; }
+.maintenance-panel { display: flex; justify-content: space-between; gap: 24px; align-items: center; margin-top: 18px; border-style: dashed; box-shadow: none; }
+.maintenance-panel h2 { margin: 0; font-size: 23px; }
+.maintenance-panel p:not(.step) { max-width: 760px; margin: 10px 0 0; color: var(--muted); line-height: 1.6; }
+.confirm-dialog { width: min(520px, calc(100% - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 18px; color: var(--ink); background: var(--card); box-shadow: 0 24px 80px rgba(20, 36, 27, .25); }
+.confirm-dialog::backdrop { background: rgba(14, 25, 19, .58); }
+.confirm-dialog form { padding: 26px; }
+.confirm-dialog h2 { margin: 0; font-size: 25px; }
+.confirm-dialog p:not(.step) { color: var(--muted); line-height: 1.65; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+.destructive { border-color: var(--red); background: var(--red); }
+.destructive:hover { background: #823329; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid rgba(31, 116, 86, .28); outline-offset: 2px; }
 button:disabled { cursor: not-allowed; opacity: .5; }
 @media (max-width: 980px) { .top-grid, .analysis-columns { grid-template-columns: 1fr; } .metric-grid { grid-template-columns: repeat(3, 1fr); } }
-@media (max-width: 680px) { .workspace { width: min(100% - 20px, 1440px); margin-top: 10px; } .masthead { align-items: stretch; flex-direction: column; padding: 22px; } .auth-box { width: 100%; } .panel { padding: 18px; } .analysis-head, .analysis-controls { align-items: stretch; flex-direction: column; } .metric-grid, .task-grid { grid-template-columns: 1fr 1fr; } .pipeline { padding-inline: 14px; } }
+@media (max-width: 680px) { .workspace { width: min(100% - 20px, 1440px); margin-top: 10px; } .masthead { align-items: stretch; flex-direction: column; padding: 22px; } .auth-box { width: 100%; } .panel { padding: 18px; } .analysis-head, .analysis-controls, .maintenance-panel { align-items: stretch; flex-direction: column; } .metric-grid, .task-grid { grid-template-columns: 1fr 1fr; } .pipeline { padding-inline: 14px; } }
 @media (prefers-reduced-motion: no-preference) { .panel { animation: rise .35s ease both; } @keyframes rise { from { opacity: 0; transform: translateY(8px); } } }

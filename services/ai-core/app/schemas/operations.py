@@ -163,6 +163,7 @@ class OperationsTask(BaseModel):
     action_type: str
     scope_key: str
     status: TaskStatus
+    baseline_release_id: str
     baseline_metrics: OperationsMetrics
     measurement_release_id: str | None = None
     result_metrics: OperationsMetrics | None = None
@@ -185,3 +186,14 @@ class OperationsTaskUpdate(BaseModel):
 class OperationsTaskCompleteRequest(BaseModel):
     measurement_release_id: str
     result_note: str = Field(min_length=1, max_length=1000)
+
+
+class OperationsDemoResetRequest(BaseModel):
+    confirmation: Literal["RESET_OPERATIONS_DEMO"]
+
+
+class OperationsDemoResetResponse(BaseModel):
+    deleted_staging: int
+    deleted_releases: int
+    deleted_analyses: int
+    deleted_tasks: int
