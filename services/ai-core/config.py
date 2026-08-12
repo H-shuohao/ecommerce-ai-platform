@@ -66,6 +66,20 @@ class Config:
     ASR_API_URL = os.getenv("ASR_API_URL", "").strip()
     ASR_API_KEY = os.getenv("ASR_API_KEY", "").strip()
     ASR_MODEL = os.getenv("ASR_MODEL", "whisper-1").strip() or "whisper-1"
+    ASR_VOLC_API_KEY = os.getenv("ASR_VOLC_API_KEY", "").strip()
+    ASR_VOLC_APP_ID = os.getenv("ASR_VOLC_APP_ID", "").strip()
+    ASR_VOLC_ACCESS_TOKEN = os.getenv("ASR_VOLC_ACCESS_TOKEN", "").strip()
+    ASR_VOLC_RESOURCE_ID = (
+        os.getenv("ASR_VOLC_RESOURCE_ID", "volc.bigasr.auc_turbo").strip()
+        or "volc.bigasr.auc_turbo"
+    )
+    ASR_VOLC_API_URL = (
+        os.getenv(
+            "ASR_VOLC_API_URL",
+            "https://openspeech.bytedance.com/api/v3/auc/bigmodel/recognize/flash",
+        ).strip()
+        or "https://openspeech.bytedance.com/api/v3/auc/bigmodel/recognize/flash"
+    )
     ASR_TIMEOUT_SECONDS = max(
         1.0,
         float(os.getenv("ASR_TIMEOUT_SECONDS", "180")),
@@ -97,6 +111,22 @@ class Config:
     METRIC_ALERT_IN_FLIGHT_CRITICAL = max(
         METRIC_ALERT_IN_FLIGHT_WARNING,
         int(os.getenv("METRIC_ALERT_IN_FLIGHT_CRITICAL", "50")),
+    )
+    OPS_MAX_UPLOAD_MB = max(1, int(os.getenv("OPS_MAX_UPLOAD_MB", "5")))
+    OPS_MIN_CTR = max(0.0, float(os.getenv("OPS_MIN_CTR", "0.02")))
+    OPS_MIN_CVR = max(0.0, float(os.getenv("OPS_MIN_CVR", "0.015")))
+    OPS_MIN_ROAS = max(0.0, float(os.getenv("OPS_MIN_ROAS", "1.5")))
+    OPS_MAX_REFUND_RATE = max(
+        0.0,
+        float(os.getenv("OPS_MAX_REFUND_RATE", "0.10")),
+    )
+    OPS_MIN_INVENTORY_DAYS = max(
+        0.0,
+        float(os.getenv("OPS_MIN_INVENTORY_DAYS", "3")),
+    )
+    OPS_MAX_INVENTORY_DAYS = max(
+        OPS_MIN_INVENTORY_DAYS,
+        float(os.getenv("OPS_MAX_INVENTORY_DAYS", "60")),
     )
 
     VOLC_AK = os.getenv("VOLC_ACCESS_KEY")

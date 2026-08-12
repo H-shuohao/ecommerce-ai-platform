@@ -238,6 +238,85 @@ class Database:
 
                 CREATE INDEX IF NOT EXISTS idx_login_audits_username
                 ON login_audits(username, created_at DESC);
+
+                CREATE TABLE IF NOT EXISTS operations_staging (
+                    id TEXT PRIMARY KEY,
+                    filename TEXT NOT NULL,
+                    records_json TEXT NOT NULL,
+                    quality_report_json TEXT NOT NULL,
+                    ready_to_publish INTEGER NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_operations_staging_created
+                ON operations_staging(created_at DESC);
+
+                CREATE TABLE IF NOT EXISTS operations_releases (
+                    id TEXT PRIMARY KEY,
+                    staging_id TEXT NOT NULL,
+                    version_hash TEXT NOT NULL,
+                    quality_score REAL NOT NULL,
+                    row_count INTEGER NOT NULL,
+                    status TEXT NOT NULL CHECK (status IN ('published', 'blocked')),
+                    is_active INTEGER NOT NULL DEFAULT 0,
+                    records_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (staging_id) REFERENCES operations_staging(id)
+                        ON DELETE RESTRICT
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_operations_releases_created
+                ON operations_releases(created_at DESC);
+
+                CREATE TABLE IF NOT EXISTS operations_analyses (
+                    id TEXT PRIMARY KEY,
+                    release_id TEXT NOT NULL,
+                    date_from TEXT NOT NULL,
+                    date_to TEXT NOT NULL,
+                    group_by_key TEXT NOT NULL,
+                    status TEXT NOT NULL
+                        CHECK (status IN ('pending', 'approved', 'rejected')),
+                    metrics_json TEXT NOT NULL,
+                    groups_json TEXT NOT NULL,
+                    anomalies_json TEXT NOT NULL,
+                    summary TEXT NOT NULL,
+                    suggestions_json TEXT NOT NULL,
+                    model_used INTEGER NOT NULL DEFAULT 0,
+                    model_error TEXT,
+                    review_comment TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    FOREIGN KEY (release_id) REFERENCES operations_releases(id)
+                        ON DELETE RESTRICT
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_operations_analyses_created
+                ON operations_analyses(created_at DESC);
+
+                CREATE TABLE IF NOT EXISTS operations_tasks (
+                    id TEXT PRIMARY KEY,
+                    analysis_id TEXT NOT NULL,
+                    suggestion_id TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    action_type TEXT NOT NULL,
+                    scope_key TEXT NOT NULL,
+                    status TEXT NOT NULL
+                        CHECK (status IN ('todo', 'in_progress', 'completed', 'cancelled')),
+                    baseline_metrics_json TEXT NOT NULL,
+                    measurement_release_id TEXT,
+                    result_metrics_json TEXT,
+                    result_delta_json TEXT,
+                    result_note TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    completed_at TEXT,
+                    FOREIGN KEY (analysis_id) REFERENCES operations_analyses(id)
+                        ON DELETE CASCADE,
+                    UNIQUE (analysis_id, suggestion_id)
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_operations_tasks_status_created
+                ON operations_tasks(status, created_at DESC);
                 """
             )
             session_columns = {

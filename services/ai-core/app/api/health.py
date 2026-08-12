@@ -38,8 +38,20 @@ async def readiness() -> JSONResponse:
             settings.RTC_USER_ID,
         ),
         "batch_asr": (
-            settings.ASR_PROVIDER == "openai-compatible"
-            and configured(settings.ASR_API_URL, settings.ASR_API_KEY)
+            (
+                settings.ASR_PROVIDER == "openai-compatible"
+                and configured(settings.ASR_API_URL, settings.ASR_API_KEY)
+            )
+            or (
+                settings.ASR_PROVIDER == "volcengine-turbo"
+                and (
+                    configured(settings.ASR_VOLC_API_KEY)
+                    or configured(
+                        settings.ASR_VOLC_APP_ID,
+                        settings.ASR_VOLC_ACCESS_TOKEN,
+                    )
+                )
+            )
         ),
     }
 
