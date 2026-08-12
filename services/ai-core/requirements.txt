@@ -17,7 +17,10 @@ python-multipart==0.0.20
 python-dotenv==1.0.1
 
 # Volcano Engine LLM/RAG integration
-volcengine-python-sdk[ark]>=5.0.3
+volcengine-python-sdk[ark]==5.0.6
 
 # Standard Model Context Protocol server and client
-mcp[cli]>=1.12.4
+mcp[cli]==1.12.4
+
+# MCP/FastAPI-compatible SSE version from the verified lock file
+sse-starlette==3.0.3

@@ -4,6 +4,8 @@ from app.core.security import admin_access, service_access, viewer_access
 from app.schemas.operations import (
     OperationsAnalysis,
     OperationsAnalysisRequest,
+    OperationsDemoResetRequest,
+    OperationsDemoResetResponse,
     OperationsReviewRequest,
     OperationsReviewResponse,
     OperationsTask,
@@ -15,6 +17,19 @@ from services.operations_repository import operations_repository
 
 
 router = APIRouter(prefix="/api/v1/agents/operations", tags=["内容运营 Agent"])
+
+
+@router.post(
+    "/demo/reset",
+    response_model=OperationsDemoResetResponse,
+    summary="清空运营闭环演示数据",
+    dependencies=[Depends(admin_access)],
+)
+async def reset_operations_demo(
+    request: OperationsDemoResetRequest,
+) -> OperationsDemoResetResponse:
+    del request
+    return OperationsDemoResetResponse(**operations_repository.reset_demo_data())
 
 
 @router.post(
@@ -112,7 +127,10 @@ async def update_operations_task(
     existing = operations_repository.get_task(task_id)
     if existing is None:
         raise HTTPException(status_code=404, detail="运营任务不存在")
-    updated = operations_repository.update_task_status(task_id, request.status)
+    try:
+        updated = operations_repository.update_task_status(task_id, request.status)
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     if updated is None:
         raise HTTPException(status_code=409, detail="任务状态不允许修改")
     return updated
