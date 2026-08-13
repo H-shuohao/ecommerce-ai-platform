@@ -3,22 +3,31 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>小懒 AI 导购</title>
-    <link rel="stylesheet" href="/static/app.css?v=20260723-1" />
+    <meta name="description" content="电商 AI Agent 售前导购公开体验" />
+    <title>小懒 AI 导购｜公开体验</title>
+    <link rel="stylesheet" href="/static/app.css?v=20260812-1" />
   </head>
   <body>
     <main class="shell">
       <header class="topbar">
         <div>
-          <p class="eyebrow">ECOMMERCE AI · PRESALES AGENT</p>
+          <p class="eyebrow">ECOMMERCE AI · PUBLIC PORTFOLIO DEMO</p>
           <h1>小懒 AI 导购</h1>
-          <p class="subtitle">商品推荐、库存查询与连续对话，都可以直接问我。</p>
+          <p class="subtitle">让模型调用真实业务工具，而不是凭印象回答库存与订单。</p>
         </div>
-        <button id="new-chat" class="secondary" type="button">＋ 新建对话</button>
+        <nav class="top-actions" aria-label="项目页面">
+          <a href="/operations-showcase">运营看板</a>
+          <button id="new-chat" class="secondary" type="button">新建对话</button>
+        </nav>
       </header>
 
+      <aside class="demo-notice">
+        <strong>求职项目公开体验</strong>
+        <span>商品、库存与订单均为脱敏模拟数据；每个来源 IP 每天最多体验 10 轮。</span>
+      </aside>
+
       <section class="statusbar" aria-label="系统状态">
-        <span><i class="dot"></i>AI 服务已连接</span>
+        <span id="service-status"><i class="dot"></i>正在检查 AI 服务</span>
         <span id="session-label">新会话</span>
       </section>
 
@@ -26,7 +35,7 @@
         <article class="message assistant">
           <div class="avatar">AI</div>
           <div class="bubble">
-            <p>你好，我是你的智能导购。你可以让我推荐商品、查询库存，也可以接着追问“它多少钱”。</p>
+            <p>你好，我是电商智能导购。你可以让我推荐商品、查询库存或订单，也可以在推荐后继续追问“它现在有货吗”。</p>
           </div>
         </article>
       </section>
@@ -39,11 +48,11 @@
 
       <form id="chat-form" class="composer">
         <label class="sr-only" for="question">输入问题</label>
-        <textarea id="question" rows="1" maxlength="1000" placeholder="输入你的问题，按 Enter 发送…" required></textarea>
+        <textarea id="question" rows="1" maxlength="500" placeholder="输入 1～500 字的问题，按 Enter 发送…" required></textarea>
         <button id="send" type="submit">发送</button>
       </form>
-      <p class="hint">Enter 发送 · Shift + Enter 换行 · 会话编号由系统自动管理</p>
+      <p class="hint">Enter 发送 · Shift + Enter 换行 · 会话仅在当前浏览器标签页保留</p>
     </main>
-    <script src="/static/app.js?v=20260723-1" defer></script>
+    <script src="/static/app.js?v=20260812-1" defer></script>
   </body>
 </html>

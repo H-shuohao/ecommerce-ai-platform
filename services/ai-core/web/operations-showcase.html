@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="电商 AI 运营分析闭环只读展示" />
+    <title>运营分析闭环｜只读展示</title>
+    <link rel="stylesheet" href="/static/public-operations.css?v=20260812-1" />
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="masthead-inner">
+        <div>
+          <p class="kicker">OPERATIONS INTELLIGENCE · READ ONLY</p>
+          <h1>运营分析闭环</h1>
+          <p class="lead">从确定性指标到 Agent 建议，再由人工审批形成可复盘的行动证据。</p>
+        </div>
+        <a class="back-link" href="/demo">体验售前 Agent</a>
+      </div>
+    </header>
+
+    <main>
+      <aside class="notice" role="note">
+        <span class="notice-index">公开展示</span>
+        <strong id="data-notice">模拟数据，仅用于项目能力展示</strong>
+        <span>该页面不提供上传、发布、审批、重置或密钥输入能力。</span>
+      </aside>
+
+      <section class="pipeline" aria-label="运营闭环流程">
+        <span>01 数据质检</span><i></i><span>02 指标计算</span><i></i><span>03 异常识别</span><i></i><span>04 Agent 建议</span><i></i><span>05 人工复盘</span>
+      </section>
+
+      <section id="loading" class="empty-state">正在读取脱敏运营数据…</section>
+      <section id="empty" class="empty-state hidden">
+        <strong>暂无可公开展示的运营分析</strong>
+        <span>请由管理员在内网管理页激活样例版本并完成分析。</span>
+      </section>
+
+      <div id="dashboard" class="dashboard hidden">
+        <section class="quality-panel">
+          <div>
+            <p class="section-label">DATA QUALITY</p>
+            <h2>数据先过门禁，Agent 再给建议</h2>
+            <p>当前展示版本包含 <strong id="row-count">0</strong> 条候选记录。指标由 Python 确定性计算，大模型不能改写数值。</p>
+          </div>
+          <div class="quality-score" aria-label="数据质量分">
+            <strong id="quality-score">--</strong>
+            <span>质量分</span>
+          </div>
+        </section>
+
+        <section>
+          <div class="section-heading">
+            <div><p class="section-label">MEASURE</p><h2>核心指标</h2></div>
+            <span>激活版本 · 汇总口径</span>
+          </div>
+          <div id="metrics" class="metric-grid"></div>
+        </section>
+
+        <section class="analysis-grid">
+          <article class="panel">
+            <div class="section-heading"><div><p class="section-label">DETECT</p><h2>异常信号</h2></div></div>
+            <div id="anomalies" class="stack"></div>
+          </article>
+          <article class="panel panel-dark">
+            <div class="section-heading"><div><p class="section-label">EXPLAIN</p><h2>Agent 判断</h2></div></div>
+            <p id="summary" class="agent-summary"></p>
+            <div id="suggestions" class="stack"></div>
+          </article>
+        </section>
+
+        <section class="review-panel">
+          <div class="section-heading">
+            <div><p class="section-label">VERIFY</p><h2>已完成的效果复盘</h2></div>
+            <span>建议不自动执行，必须经过人工审核</span>
+          </div>
+          <div id="reviews" class="review-grid"></div>
+        </section>
+      </div>
+    </main>
+
+    <footer>电商 AI Agent 八项目协同架构 · 公开求职作品集</footer>
+    <script src="/static/public-operations.js?v=20260812-1" defer></script>
+  </body>
+</html>

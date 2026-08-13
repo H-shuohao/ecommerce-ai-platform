@@ -28,10 +28,63 @@ cd services\ai-core
 
 - 大模型与 RAG 核心配置齐全；
 - `API_AUTH_ENABLED=true`；
-- viewer、service、admin 三个 API Key 均不少于16位且互不相同；
-- 配置 RTC 公网回调时，`SERVER_URL` 必须使用 HTTPS。
+- viewer、service、admin 三个 API Key 均不少于32位且互不相同；
+- `APP_ENV=production`、`API_DOCS_ENABLED=false`，并填写明确的 CORS 来源；
+- Nginx 场景设置 `PUBLIC_TRUST_PROXY_HEADERS=true`，由反向代理覆盖真实 IP 头；
+- 配置 RTC 公网回调时，`SERVER_URL` 必须使用完整 HTTP(S) 地址。
 
-## 2. Docker 标准启动
+## 2. 腾讯云香港生产部署
+
+首次初始化 Ubuntu 24.04 服务器可执行：
+
+```bash
+sudo bash deploy/production/server-bootstrap.sh
+```
+
+脚本只安装 Docker、Compose、Git 并创建持久化目录，不会自动修改 SSH。
+确认 SSH 密钥已经能在第二个终端成功登录后，再安装加固配置：
+
+```bash
+sudo install -m 0644 deploy/production/99-ecommerce-ssh-hardening.conf \
+  /etc/ssh/sshd_config.d/99-ecommerce-hardening.conf
+sudo sshd -t
+sudo systemctl reload ssh
+```
+
+不要在尚未验证密钥登录前关闭密码登录，否则可能把自己锁在服务器外。
+
+生产部署使用仓库根目录的 `docker-compose.production.yml`：
+
+1. 将代码克隆到 `/opt/ecommerce-ai-platform`；
+2. 从 `deploy/production/ai-core.env.example` 创建
+   `/etc/ecommerce-ai-platform/ai-core.env`，替换全部 `CHANGE_ME`；
+3. 执行 `sudo chmod 600 /etc/ecommerce-ai-platform/ai-core.env`；
+4. 创建 `/var/lib/ecommerce-ai-platform/data` 与
+   `/var/backups/ecommerce-ai-platform`；
+5. 运行 `deploy/production/deploy.sh`。
+
+生产 Nginx 公网只允许 `/demo`、`/operations-showcase`、
+`/api/v1/public/*`、`/health` 和 `/ready`。管理接口、Swagger、MCP 与监控端口
+不经过公网代理；8000、3000、9090、9093、9087 只绑定服务器回环地址。
+
+服务器防火墙仅开放 80；22 只允许维护者当前公网 IP。没有域名的第一阶段使用
+`http://公网IP`，购买域名后再配置 HTTPS。
+
+安装每日 03:30 备份：
+
+```bash
+sudo ECOMMERCE_REPOSITORY_DIR=/opt/ecommerce-ai-platform \
+  deploy/production/install-backup-cron.sh /opt/ecommerce-ai-platform
+```
+
+检查某份备份可恢复：
+
+```bash
+deploy/production/restore-check.sh \
+  /var/backups/ecommerce-ai-platform/ai_core-YYYYMMDDTHHMMSSZ.db
+```
+
+## 3. Docker 本地标准启动
 
 在仓库根目录执行：
 
@@ -49,7 +102,7 @@ docker compose ps
 - 存活检查：<http://127.0.0.1:8000/health>
 - 就绪检查：<http://127.0.0.1:8000/ready>
 
-## 3. `/health` 与 `/ready` 的区别
+## 4. `/health` 与 `/ready` 的区别
 
 `/health` 是存活检查，只证明 FastAPI 进程可以响应 HTTP。Docker
 `HEALTHCHECK` 使用这个接口，避免因为临时外部服务故障反复重启容器。
@@ -63,7 +116,7 @@ docker compose ps
 当前 `/ready` 检查的是配置存在性，不代表火山引擎网络一定可达。真实外部
 连通性由 Demo 请求、调试接口和日志进一步验证。
 
-## 4. 日常操作
+## 5. 日常操作
 
 ```powershell
 # 查看容器状态

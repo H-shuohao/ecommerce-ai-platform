@@ -10,6 +10,31 @@
 
 > 项目定位：个人作品集与工程实践，不宣称为真实企业生产系统。
 
+## 公网求职 Demo 与生产部署
+
+项目提供两张不需要密钥、只暴露脱敏模拟数据的公开页面：
+
+- `/demo`：售前 Agent 多轮对话，公共响应仅包含回答、会话号、工具名称和耗时；
+- `/operations-showcase`：运营数据质量、确定性指标、异常、Agent 建议和已完成复盘的只读展示。
+
+公网部署使用 `docker-compose.production.yml` 与 Nginx 路由白名单。公网只放行上述页面、
+`/api/v1/public/*` 和 `/health`；AI Core、Grafana、Prometheus、Alertmanager 与告警 Webhook
+均绑定 `127.0.0.1`，通过 SSH 隧道维护。生产密钥放在服务器
+`/etc/ecommerce-ai-platform/ai-core.env`（权限 `600`），不会进入 Git 或镜像。
+
+```bash
+cp deploy/production/ai-core.env.example /etc/ecommerce-ai-platform/ai-core.env
+chmod 600 /etc/ecommerce-ai-platform/ai-core.env
+AI_CORE_ENV_FILE=/etc/ecommerce-ai-platform/ai-core.env \
+GF_SECURITY_ADMIN_PASSWORD='replace-with-strong-secret' \
+docker compose -f docker-compose.production.yml up -d --build
+```
+
+公开对话使用 SQLite 持久化每日额度：单 IP 10 轮、全局 100 轮、模型并发 2，
+会话有效期 24 小时且最多保存 20 条消息。Nginx 覆盖真实来源 IP 头，客户端自行伪造
+`X-Forwarded-For` 不会参与额度判断。SQLite 每日 03:30 使用在线备份 API 生成一致性
+备份并执行 `quick_check`，默认保留最近 7 份。
+
 **快速导航：**
 [在线仓库](https://github.com/H-shuohao/ecommerce-ai-platform) ·
 [系统架构](docs/architecture/current-system.md) ·
@@ -101,7 +126,7 @@ Evaluation：使用固定题目检查工具选择、答案与耗时
 
 ## 真实验证结果
 
-- 自动化测试：AI Core `162/162` 通过，告警 Webhook `2/2` 通过。
+- 自动化测试：AI Core `178/178` 通过，告警 Webhook `2/2` 通过。
 - 运营闭环真实模型验收：14行脱敏模拟CSV质量分`100`，识别3项异常并生成3项结构化建议，完成“人工批准→任务→新版本复盘”；模型实际使用且未降级，详见[验收记录](docs/evaluation/2026-08-12-operations-analytics-e2e.md)。
 - 售前 Agent v3真实评测：`30/30` 通过。
 - 工具选择准确率：`100%`。

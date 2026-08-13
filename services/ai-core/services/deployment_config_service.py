@@ -3,7 +3,7 @@ from typing import Mapping
 
 
 TRUE_VALUES = {"1", "true", "yes", "on"}
-MIN_API_KEY_LENGTH = 16
+MIN_API_KEY_LENGTH = 32
 
 
 @dataclass(frozen=True)
@@ -49,6 +49,20 @@ def validate_deployment_config(
     if production and not auth_enabled:
         errors.append("生产模式必须设置 API_AUTH_ENABLED=true")
 
+    if production:
+        app_env = environment.get("APP_ENV", "").strip().lower()
+        if app_env != "production":
+            errors.append("生产模式必须设置 APP_ENV=production")
+        if _enabled(environment.get("API_DOCS_ENABLED")):
+            errors.append("生产模式必须设置 API_DOCS_ENABLED=false")
+        if not _enabled(environment.get("PUBLIC_DEMO_ENABLED")):
+            errors.append("公网展示必须设置 PUBLIC_DEMO_ENABLED=true")
+        if not _enabled(environment.get("PUBLIC_TRUST_PROXY_HEADERS")):
+            errors.append("Nginx部署必须设置 PUBLIC_TRUST_PROXY_HEADERS=true")
+        origins = environment.get("CORS_ALLOWED_ORIGINS", "").strip()
+        if not origins or "*" in origins:
+            errors.append("生产CORS必须填写明确的公网来源，不能使用通配符")
+
     if auth_enabled:
         key_names = ("API_VIEWER_KEY", "API_SERVICE_KEY", "API_ADMIN_KEY")
         missing_keys = _missing(environment, key_names)
@@ -86,8 +100,8 @@ def validate_deployment_config(
         warnings.append("JWT登录未启用，仅保留API Key机器认证")
 
     server_url = environment.get("SERVER_URL", "").strip()
-    if server_url and production and not server_url.startswith("https://"):
-        errors.append("生产环境 SERVER_URL 必须使用 https://")
+    if server_url and production and not server_url.startswith(("http://", "https://")):
+        errors.append("生产环境 SERVER_URL 必须使用完整的 http:// 或 https:// 地址")
     if not server_url:
         warnings.append("未配置 SERVER_URL，RTC 公网回调不可用")
 
@@ -96,6 +110,17 @@ def validate_deployment_config(
         asr_missing = _missing(environment, ("ASR_API_URL", "ASR_API_KEY"))
         if asr_missing:
             errors.append("批量ASR配置缺失: " + ", ".join(asr_missing))
+    elif asr_provider == "volcengine-turbo":
+        api_key = environment.get("ASR_VOLC_API_KEY", "").strip()
+        legacy_missing = _missing(
+            environment,
+            ("ASR_VOLC_APP_ID", "ASR_VOLC_ACCESS_TOKEN"),
+        )
+        if not api_key and legacy_missing:
+            errors.append(
+                "火山批量ASR需要 ASR_VOLC_API_KEY，或同时配置 "
+                "ASR_VOLC_APP_ID 与 ASR_VOLC_ACCESS_TOKEN"
+            )
     elif asr_provider == "disabled":
         warnings.append("批量ASR未启用，直播切片任务需要手工提供转写")
     else:

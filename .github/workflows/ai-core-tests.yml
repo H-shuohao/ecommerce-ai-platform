@@ -31,7 +31,19 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
 
+      - name: Check dependency pins
+        run: python -m unittest tests.test_dependency_pins -v
+
+      - name: Check browser JavaScript syntax
+        run: |
+          node --check web/static/app.js
+          node --check web/static/operations.js
+          node --check web/static/public-operations.js
+
       - name: Run automated tests
         env:
           PYTHONUTF8: "1"
         run: python -m unittest discover -s tests -v
+
+      - name: Build production AI Core image
+        run: docker build --file Dockerfile --tag ecommerce-ai-core:ci .

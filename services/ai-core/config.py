@@ -5,6 +5,36 @@ from dotenv import load_dotenv
 load_dotenv()
 
 class Config:
+    APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
+    API_DOCS_ENABLED = os.getenv("API_DOCS_ENABLED", "true").strip().lower() in {
+        "1", "true", "yes", "on",
+    }
+    CORS_ALLOWED_ORIGINS = [
+        origin.strip()
+        for origin in os.getenv("CORS_ALLOWED_ORIGINS", "http://127.0.0.1:8000").split(",")
+        if origin.strip()
+    ]
+    PUBLIC_DEMO_ENABLED = os.getenv("PUBLIC_DEMO_ENABLED", "true").strip().lower() in {
+        "1", "true", "yes", "on",
+    }
+    PUBLIC_DEMO_DAILY_IP_LIMIT = max(
+        1, int(os.getenv("PUBLIC_DEMO_DAILY_IP_LIMIT", "10"))
+    )
+    PUBLIC_DEMO_GLOBAL_DAILY_LIMIT = max(
+        1, int(os.getenv("PUBLIC_DEMO_GLOBAL_DAILY_LIMIT", "100"))
+    )
+    PUBLIC_DEMO_MAX_CONCURRENCY = max(
+        1, int(os.getenv("PUBLIC_DEMO_MAX_CONCURRENCY", "2"))
+    )
+    PUBLIC_DEMO_SESSION_TTL_HOURS = max(
+        1, int(os.getenv("PUBLIC_DEMO_SESSION_TTL_HOURS", "24"))
+    )
+    PUBLIC_DEMO_MAX_SESSION_MESSAGES = max(
+        2, int(os.getenv("PUBLIC_DEMO_MAX_SESSION_MESSAGES", "20"))
+    )
+    PUBLIC_TRUST_PROXY_HEADERS = os.getenv(
+        "PUBLIC_TRUST_PROXY_HEADERS", "false"
+    ).strip().lower() in {"1", "true", "yes", "on"}
     API_AUTH_ENABLED = os.getenv("API_AUTH_ENABLED", "false").strip().lower() in {
         "1",
         "true",
