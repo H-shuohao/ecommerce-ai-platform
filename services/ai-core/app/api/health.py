@@ -8,12 +8,12 @@ router = APIRouter(tags=["系统"])
 
 
 @router.get("/health", summary="检查后端是否正常运行")
-async def health() -> dict[str, str]:
+async def health() -> dict[str, str | None]:
     """Return a lightweight liveness response for the HTTP service."""
     return {
         "status": "ok",
         "service": "xiaolan-ai-project-assistant",
-        "docs": "/docs",
+        "docs": "/docs" if settings.API_DOCS_ENABLED else None,
     }
 
 

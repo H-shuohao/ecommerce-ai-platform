@@ -317,6 +317,16 @@ class Database:
 
                 CREATE INDEX IF NOT EXISTS idx_operations_tasks_status_created
                 ON operations_tasks(status, created_at DESC);
+
+                CREATE TABLE IF NOT EXISTS public_demo_usage (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    usage_day TEXT NOT NULL,
+                    client_ip TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_public_demo_usage_day_ip
+                ON public_demo_usage(usage_day, client_ip);
                 """
             )
             session_columns = {

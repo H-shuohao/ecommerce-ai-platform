@@ -48,8 +48,22 @@ async def main() -> None:
         completed = operations_analysis_service.complete_task(
             reviewed.created_tasks[0].id,
             measurement_release_id=measurement_release.id,
-            result_note="Synthetic follow-up data imported for effect comparison.",
+            result_note="已导入脱敏模拟优化后数据，并按相同口径完成效果对比。",
         )
+    # Keep the read-only public dashboard aligned with the currently active
+    # measurement release instead of showing a historical baseline analysis.
+    current_analysis = await operations_analysis_service.create(
+        OperationsAnalysisRequest(
+            release_id=measurement_release.id,
+            group_by="overall",
+        )
+    )
+    current_review = operations_analysis_service.review(
+        current_analysis.id,
+        action="approved",
+        selected_suggestion_ids=[],
+        comment="synthetic public showcase analysis",
+    )
 
     evidence = {
         "baseline_release": baseline_release.id,
@@ -65,6 +79,8 @@ async def main() -> None:
         "task_created": bool(reviewed.created_tasks),
         "task_completed": completed is not None and completed.status == "completed",
         "result_delta": completed.result_delta if completed else None,
+        "current_analysis_id": current_analysis.id,
+        "current_analysis_status": current_review.analysis.status,
     }
     print(json.dumps(evidence, ensure_ascii=False, indent=2))
 

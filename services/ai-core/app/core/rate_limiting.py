@@ -80,6 +80,11 @@ rate_limiter = FixedWindowRateLimiter()
 
 
 def _is_limited_path(path: str) -> bool:
+    # Public demo calls use a persistent daily quota and a model concurrency
+    # guard. Applying this short-window limiter as well would double-limit the
+    # same visitor and make Retry-After ambiguous.
+    if path.startswith("/api/v1/public/"):
+        return False
     return path.startswith(("/api/", "/debug/", "/mcp"))
 
 

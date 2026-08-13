@@ -1,4 +1,5 @@
 import uvicorn
+import os
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,6 +17,7 @@ from app.api.live_clips import router as live_clips_router
 from app.api.media_assets import router as media_assets_router
 from app.api.metrics import router as metrics_router
 from app.api.operations_agents import router as operations_agents_router
+from app.api.public import router as public_router
 from app.api.rtc import router as rtc_router
 from app.api.tools import router as tools_router
 from app.api.web import router as web_router
@@ -40,10 +42,18 @@ from app.core.rate_limiting import enforce_rate_limit
 from fastapi.exceptions import RequestValidationError
 from services.content_job_service import content_job_service
 from services.live_clip_job_service import live_clip_job_service
+from services.deployment_config_service import validate_deployment_config
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if settings.APP_ENV == "production":
+        deployment_check = validate_deployment_config(os.environ, production=True)
+        if not deployment_check.passed:
+            # Validation messages contain variable names only, never values.
+            raise RuntimeError(
+                "生产配置检查失败: " + "; ".join(deployment_check.errors)
+            )
     content_job_service.recover_incomplete()
     live_clip_job_service.recover_incomplete()
     try:
@@ -70,9 +80,9 @@ app = FastAPI(
         "建议先测试 /debug/rag，再测试 /debug/chat/json，最后测试 RTC。"
     ),
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
-    openapi_url="/openapi.json",
+    docs_url="/docs" if settings.API_DOCS_ENABLED else None,
+    redoc_url="/redoc" if settings.API_DOCS_ENABLED else None,
+    openapi_url="/openapi.json" if settings.API_DOCS_ENABLED else None,
     openapi_tags=OPENAPI_TAGS,
     lifespan=lifespan,
 )
@@ -103,8 +113,8 @@ async def protect_mcp_endpoint(request: Request, call_next):
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=settings.CORS_ALLOWED_ORIGINS,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -112,6 +122,7 @@ app.middleware("http")(enforce_rate_limit)
 app.middleware("http")(observe_request)
 
 app.include_router(health_router)
+app.include_router(public_router)
 app.include_router(auth_router)
 app.include_router(debug_router, dependencies=[Depends(service_access)])
 app.include_router(rtc_router, dependencies=[Depends(service_access)])

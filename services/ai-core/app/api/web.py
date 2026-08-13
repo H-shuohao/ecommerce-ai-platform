@@ -16,3 +16,8 @@ async def agent_demo() -> FileResponse:
 @router.get("/operations", response_class=FileResponse)
 async def operations_dashboard() -> FileResponse:
     return FileResponse(WEB_ROOT / "operations.html")
+
+
+@router.get("/operations-showcase", response_class=FileResponse)
+async def public_operations_showcase() -> FileResponse:
+    return FileResponse(WEB_ROOT / "operations-showcase.html")

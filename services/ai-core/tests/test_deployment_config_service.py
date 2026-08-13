@@ -12,11 +12,16 @@ def valid_environment() -> dict[str, str]:
         "VOLC_ACCOUNT_ID": "account-id",
         "KB_COLLECTION_NAME": "commerce",
         "API_AUTH_ENABLED": "true",
-        "API_VIEWER_KEY": "viewer-key-123456",
-        "API_SERVICE_KEY": "service-key-12345",
-        "API_ADMIN_KEY": "admin-key-1234567",
+        "API_VIEWER_KEY": "viewer-key-123456789012345678901",
+        "API_SERVICE_KEY": "service-key-12345678901234567890",
+        "API_ADMIN_KEY": "admin-key-12345678901234567890123",
         "RATE_LIMIT_ENABLED": "true",
         "SERVER_URL": "https://ai.example.com",
+        "APP_ENV": "production",
+        "API_DOCS_ENABLED": "false",
+        "PUBLIC_DEMO_ENABLED": "true",
+        "PUBLIC_TRUST_PROXY_HEADERS": "true",
+        "CORS_ALLOWED_ORIGINS": "http://203.0.113.10",
     }
 
 
@@ -62,7 +67,7 @@ class DeploymentConfigServiceTests(unittest.TestCase):
         result = validate_deployment_config(environment, production=True)
 
         self.assertFalse(result.passed)
-        self.assertTrue(any("至少需要16位" in error for error in result.errors))
+        self.assertTrue(any("至少需要32位" in error for error in result.errors))
         self.assertTrue(any("不同的 API Key" in error for error in result.errors))
 
     def test_missing_external_dependencies_are_reported_by_name(self) -> None:
