@@ -1,10 +1,9 @@
-import json
 from pathlib import Path
 
 from app.schemas.commerce import InventoryResponse, Order, Product
 from config import settings
-from database import database
 from services.cache_service import TTLCache
+from services.business_repository import business_repository
 
 
 DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "commerce.json"
@@ -20,40 +19,35 @@ class CommerceService:
             ttl_seconds=settings.CACHE_TTL_SECONDS,
             max_entries=settings.CACHE_MAX_ENTRIES,
         )
-        with data_file.open("r", encoding="utf-8") as file:
-            raw_data = json.load(file)
-
-        with database.lock:
-            active_release = database.connection.execute(
-                """
-                SELECT snapshot_json FROM data_releases
-                WHERE dataset = 'commerce' AND status = 'published' AND is_active = 1
-                ORDER BY created_at DESC LIMIT 1
-                """
-            ).fetchone()
-        if active_release is not None:
-            raw_data = json.loads(active_release["snapshot_json"])
-
-        self.replace_data(raw_data)
+        del data_file
+        self.refresh_from_repository()
 
     def replace_data(self, raw_data: dict) -> None:
-        """Atomically replace the in-memory business snapshot after publication."""
-        products = {
-            item["id"]: Product.model_validate(item)
-            for item in raw_data["products"]
-        }
-        inventory = {
-            product_id: int(quantity)
-            for product_id, quantity in raw_data["inventory"].items()
-        }
-        orders = {
-            item["id"]: Order.model_validate(item)
-            for item in raw_data["orders"]
-        }
+        """Import released master data without overwriting operational history."""
+        business_repository.sync_snapshot(raw_data, preserve_existing=True)
+        self.refresh_from_repository()
 
-        self.products = products
-        self.inventory = inventory
-        self.orders = orders
+    def refresh_from_repository(self) -> None:
+        products = business_repository.list_products()
+        self.products = {
+            item.id: Product(
+                id=item.id, name=item.name, category=item.category, brand=item.brand,
+                price=item.price, description=item.description, tags=item.tags,
+            )
+            for item in products if item.status == "active"
+        }
+        self.inventory = {
+            item.product_id: item.available_quantity
+            for item in business_repository.list_inventory()
+        }
+        self.orders = {
+            item.id: Order(
+                id=item.id, user_id=item.customer_id, status=item.status,
+                product_ids=[line.product_id for line in item.items],
+                total_amount=item.total_amount, tracking_number=item.tracking_number,
+            )
+            for item in business_repository.list_orders()
+        }
         self.product_search_cache.clear()
 
     def search_products(

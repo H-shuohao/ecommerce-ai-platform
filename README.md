@@ -46,6 +46,7 @@ docker compose -f docker-compose.production.yml up -d --build
 [真实 Agent 并发测试](docs/performance/2026-07-25-local-agent-c2.md) ·
 [八项目一键验收](docs/architecture/architecture-acceptance.md)
 [运营分析闭环](docs/architecture/operations-analytics-loop.md) ·
+[AI 热点图文工作流](docs/architecture/editorial-hotspot-workflow.md) ·
 [运营闭环真实模型验收](docs/evaluation/2026-08-12-operations-analytics-e2e.md)
 
 ## 30秒看懂项目
@@ -228,8 +229,10 @@ Docker Compose 还会启动 Prometheus 和 Grafana：
 
 ## 访问入口
 
+- 统一管理工作台：<http://127.0.0.1:8000/workbench>
 - 对话演示：<http://127.0.0.1:8000/demo>
 - 运营看板：<http://127.0.0.1:8000/operations>
+- 热点编辑部：<http://127.0.0.1:8000/editorial>
 - Swagger：<http://127.0.0.1:8000/docs>
 - 健康检查：<http://127.0.0.1:8000/health>
 - 业务就绪检查：<http://127.0.0.1:8000/ready>
@@ -237,6 +240,25 @@ Docker Compose 还会启动 Prometheus 和 Grafana：
 
 完整的启动、配置检查和故障排查步骤见
 [部署与故障排查手册](docs/deployment/runbook.md)。
+
+## 统一工作台前端
+
+“小懒 AI 电商中枢”使用 React、TypeScript 与 Vite 构建，源码位于
+`services/ai-core/frontend`。Docker 镜像会在 Node 构建阶段自动生成前端产物；
+本地直接运行 Python 服务前，首次需要手工构建一次：
+
+```powershell
+cd services\ai-core\frontend
+npm install
+npm run build
+```
+
+需要独立调试前端时运行 `npm run dev`，Vite 会把 `/api`、`/health` 和
+`/ready` 代理到本机 8000 端口。前端测试使用 `npm test`。
+
+工作台是本机管理入口，聚合接口为 `GET /api/v1/workbench/summary`；
+启用 API 认证后要求管理员身份。公开 `/demo` 和 `/operations-showcase`
+继续保持为脱敏、受限的作品集页面，不会暴露工作台内部信息。
 
 ## MCP 本地验证
 

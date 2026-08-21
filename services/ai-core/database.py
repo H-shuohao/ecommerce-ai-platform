@@ -15,6 +15,7 @@ class Database:
         self.connection.execute("PRAGMA foreign_keys = ON")
         self.lock = Lock()
         self._create_tables()
+        self._migrate_auth_role_constraint()
 
     def _create_tables(self) -> None:
         with self.lock, self.connection:
@@ -217,7 +218,10 @@ class Database:
                 CREATE TABLE IF NOT EXISTS auth_users (
                     username TEXT PRIMARY KEY,
                     password_hash TEXT NOT NULL,
-                    role TEXT NOT NULL CHECK (role IN ('viewer', 'service', 'admin')),
+                    role TEXT NOT NULL CHECK (role IN (
+                        'viewer', 'service', 'admin', 'manager', 'operator',
+                        'customer_service', 'system_admin'
+                    )),
                     is_active INTEGER NOT NULL DEFAULT 1,
                     token_version INTEGER NOT NULL DEFAULT 0,
                     created_at TEXT NOT NULL,
@@ -327,8 +331,310 @@ class Database:
 
                 CREATE INDEX IF NOT EXISTS idx_public_demo_usage_day_ip
                 ON public_demo_usage(usage_day, client_ip);
+
+                CREATE TABLE IF NOT EXISTS business_products (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    brand TEXT NOT NULL,
+                    price REAL NOT NULL CHECK (price >= 0),
+                    description TEXT NOT NULL,
+                    tags_json TEXT NOT NULL DEFAULT '[]',
+                    status TEXT NOT NULL DEFAULT 'active'
+                        CHECK (status IN ('draft', 'active', 'inactive')),
+                    version INTEGER NOT NULL DEFAULT 1,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_business_products_status_category
+                ON business_products(status, category, updated_at DESC);
+
+                CREATE TABLE IF NOT EXISTS inventory_balances (
+                    product_id TEXT PRIMARY KEY,
+                    available_quantity INTEGER NOT NULL DEFAULT 0 CHECK (available_quantity >= 0),
+                    reserved_quantity INTEGER NOT NULL DEFAULT 0 CHECK (reserved_quantity >= 0),
+                    safety_stock INTEGER NOT NULL DEFAULT 5 CHECK (safety_stock >= 0),
+                    version INTEGER NOT NULL DEFAULT 1,
+                    updated_at TEXT NOT NULL,
+                    FOREIGN KEY (product_id) REFERENCES business_products(id) ON DELETE RESTRICT
+                );
+
+                CREATE TABLE IF NOT EXISTS inventory_movements (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    product_id TEXT NOT NULL,
+                    delta INTEGER NOT NULL,
+                    balance_after INTEGER NOT NULL CHECK (balance_after >= 0),
+                    reason TEXT NOT NULL,
+                    operator TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (product_id) REFERENCES business_products(id) ON DELETE RESTRICT
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_inventory_movements_product_created
+                ON inventory_movements(product_id, created_at DESC);
+
+                CREATE TABLE IF NOT EXISTS business_orders (
+                    id TEXT PRIMARY KEY,
+                    customer_id TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK (status IN ('paid', 'shipped', 'completed', 'cancelled')),
+                    total_amount REAL NOT NULL CHECK (total_amount >= 0),
+                    tracking_number TEXT,
+                    version INTEGER NOT NULL DEFAULT 1,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_business_orders_status_created
+                ON business_orders(status, created_at DESC);
+
+                CREATE TABLE IF NOT EXISTS business_order_items (
+                    order_id TEXT NOT NULL,
+                    line_no INTEGER NOT NULL,
+                    product_id TEXT NOT NULL,
+                    quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
+                    unit_price REAL NOT NULL CHECK (unit_price >= 0),
+                    PRIMARY KEY (order_id, line_no),
+                    FOREIGN KEY (order_id) REFERENCES business_orders(id) ON DELETE CASCADE,
+                    FOREIGN KEY (product_id) REFERENCES business_products(id) ON DELETE RESTRICT
+                );
+
+                CREATE TABLE IF NOT EXISTS business_order_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    order_id TEXT NOT NULL,
+                    from_status TEXT,
+                    to_status TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    operator TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (order_id) REFERENCES business_orders(id) ON DELETE CASCADE
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_business_order_events_order_created
+                ON business_order_events(order_id, created_at DESC);
+
+                CREATE TABLE IF NOT EXISTS business_audit_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    actor TEXT NOT NULL,
+                    actor_role TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    entity_type TEXT NOT NULL,
+                    entity_id TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    before_json TEXT NOT NULL,
+                    after_json TEXT NOT NULL,
+                    request_id TEXT,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_business_audit_entity_created
+                ON business_audit_logs(entity_type, entity_id, created_at DESC);
+
+                CREATE TABLE IF NOT EXISTS self_check_reports (
+                    id TEXT PRIMARY KEY,
+                    mode TEXT NOT NULL CHECK (mode IN ('runtime', 'engineering')),
+                    status TEXT NOT NULL CHECK (status IN ('passed', 'warning', 'failed', 'skipped')),
+                    report_json TEXT NOT NULL,
+                    generated_at TEXT NOT NULL,
+                    duration_ms INTEGER NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_self_check_reports_mode_generated
+                ON self_check_reports(mode, generated_at DESC);
+
+                CREATE TABLE IF NOT EXISTS hotspot_runs (
+                    id TEXT PRIMARY KEY,
+                    idempotency_key TEXT NOT NULL UNIQUE,
+                    slot TEXT NOT NULL,
+                    topic TEXT NOT NULL,
+                    window_start TEXT NOT NULL,
+                    window_end TEXT NOT NULL,
+                    scheduled_for TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK (
+                        status IN ('queued', 'running', 'succeeded',
+                                   'no_candidate', 'failed')
+                    ),
+                    source_summary_json TEXT NOT NULL DEFAULT '{}',
+                    error TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    started_at TEXT,
+                    finished_at TEXT
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_hotspot_runs_status_scheduled
+                ON hotspot_runs(status, scheduled_for DESC);
+
+                CREATE TABLE IF NOT EXISTS hotspot_candidates (
+                    id TEXT PRIMARY KEY,
+                    run_id TEXT NOT NULL,
+                    topic TEXT NOT NULL,
+                    summary TEXT NOT NULL,
+                    evidence_json TEXT NOT NULL,
+                    scores_json TEXT NOT NULL,
+                    total_score REAL NOT NULL,
+                    fact_confidence REAL NOT NULL,
+                    fingerprint TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK (
+                        status IN ('candidate', 'selected', 'blocked', 'rejected')
+                    ),
+                    blocked_reason TEXT,
+                    created_at TEXT NOT NULL,
+                    selected_at TEXT,
+                    FOREIGN KEY (run_id) REFERENCES hotspot_runs(id) ON DELETE CASCADE,
+                    UNIQUE (run_id, fingerprint)
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_hotspot_candidates_score
+                ON hotspot_candidates(total_score DESC, created_at DESC);
+
+                CREATE INDEX IF NOT EXISTS idx_hotspot_candidates_fingerprint
+                ON hotspot_candidates(fingerprint, created_at DESC);
+
+                CREATE TABLE IF NOT EXISTS editorial_articles (
+                    id TEXT PRIMARY KEY,
+                    candidate_id TEXT NOT NULL,
+                    platform TEXT NOT NULL,
+                    title_candidates_json TEXT NOT NULL,
+                    selected_title TEXT NOT NULL,
+                    summary TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    citations_json TEXT NOT NULL,
+                    tags_json TEXT NOT NULL,
+                    verification_mode TEXT NOT NULL DEFAULT 'verified' CHECK (
+                        verification_mode IN ('verified', 'observation')
+                    ),
+                    compliance_json TEXT,
+                    status TEXT NOT NULL CHECK (
+                        status IN ('generating', 'pending_review',
+                                   'changes_requested', 'approved',
+                                   'ready_to_fill', 'filled', 'published')
+                    ),
+                    version INTEGER NOT NULL DEFAULT 1,
+                    review_comment TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    FOREIGN KEY (candidate_id) REFERENCES hotspot_candidates(id)
+                        ON DELETE RESTRICT,
+                    UNIQUE (candidate_id, platform)
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_editorial_articles_status
+                ON editorial_articles(status, updated_at DESC);
+
+                CREATE TABLE IF NOT EXISTS article_images (
+                    id TEXT PRIMARY KEY,
+                    article_id TEXT NOT NULL,
+                    role TEXT NOT NULL CHECK (role IN ('cover', 'body')),
+                    position INTEGER NOT NULL CHECK (position BETWEEN 0 AND 3),
+                    asset_id TEXT,
+                    generation_method TEXT NOT NULL CHECK (
+                        generation_method IN ('volc_generated', 'official',
+                                              'screenshot', 'codex_generated',
+                                              'manual')
+                    ),
+                    source_url TEXT,
+                    attribution TEXT,
+                    prompt TEXT,
+                    sha256 TEXT,
+                    review_status TEXT NOT NULL CHECK (
+                        review_status IN ('pending', 'approved', 'rejected')
+                    ),
+                    rejection_reason TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    FOREIGN KEY (article_id) REFERENCES editorial_articles(id)
+                        ON DELETE CASCADE,
+                    FOREIGN KEY (asset_id) REFERENCES media_assets(id)
+                        ON DELETE SET NULL,
+                    UNIQUE (article_id, role, position)
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_article_images_article
+                ON article_images(article_id, role, position);
+
+                CREATE TABLE IF NOT EXISTS article_image_plans (
+                    article_id TEXT PRIMARY KEY,
+                    article_version INTEGER NOT NULL,
+                    content_summary TEXT NOT NULL,
+                    items_json TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK (
+                        status IN ('pending_review', 'approved')
+                    ),
+                    needs_review INTEGER NOT NULL DEFAULT 1,
+                    review_reason TEXT,
+                    model_id TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    FOREIGN KEY (article_id) REFERENCES editorial_articles(id)
+                        ON DELETE CASCADE
+                );
+
+                CREATE TABLE IF NOT EXISTS publication_packages (
+                    id TEXT PRIMARY KEY,
+                    article_id TEXT NOT NULL UNIQUE,
+                    platform TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    body_html TEXT NOT NULL,
+                    body_text TEXT NOT NULL,
+                    image_ids_json TEXT NOT NULL,
+                    tags_json TEXT NOT NULL,
+                    browser_fill_manifest_json TEXT NOT NULL,
+                    preview_asset_id TEXT,
+                    status TEXT NOT NULL CHECK (
+                        status IN ('ready', 'filled', 'published')
+                    ),
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    FOREIGN KEY (article_id) REFERENCES editorial_articles(id)
+                        ON DELETE CASCADE,
+                    FOREIGN KEY (preview_asset_id) REFERENCES media_assets(id)
+                        ON DELETE SET NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS publication_records (
+                    id TEXT PRIMARY KEY,
+                    package_id TEXT NOT NULL UNIQUE,
+                    article_id TEXT NOT NULL,
+                    platform TEXT NOT NULL,
+                    article_url TEXT NOT NULL,
+                    operator TEXT NOT NULL,
+                    notes TEXT,
+                    published_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (package_id) REFERENCES publication_packages(id)
+                        ON DELETE RESTRICT,
+                    FOREIGN KEY (article_id) REFERENCES editorial_articles(id)
+                        ON DELETE RESTRICT
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_publication_records_published
+                ON publication_records(published_at DESC);
+
+                CREATE TABLE IF NOT EXISTS performance_snapshots (
+                    id TEXT PRIMARY KEY,
+                    publication_id TEXT NOT NULL,
+                    checkpoint_hours INTEGER NOT NULL CHECK (
+                        checkpoint_hours IN (24, 48, 72)
+                    ),
+                    impressions INTEGER NOT NULL CHECK (impressions >= 0),
+                    reads INTEGER NOT NULL CHECK (reads >= 0),
+                    likes INTEGER NOT NULL CHECK (likes >= 0),
+                    comments INTEGER NOT NULL CHECK (comments >= 0),
+                    favorites INTEGER NOT NULL CHECK (favorites >= 0),
+                    shares INTEGER NOT NULL CHECK (shares >= 0),
+                    completion_rate REAL,
+                    recorded_at TEXT NOT NULL,
+                    FOREIGN KEY (publication_id) REFERENCES publication_records(id)
+                        ON DELETE CASCADE,
+                    UNIQUE (publication_id, checkpoint_hours)
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_performance_snapshots_publication
+                ON performance_snapshots(publication_id, checkpoint_hours);
                 """
             )
+
             session_columns = {
                 row["name"]
                 for row in self.connection.execute(
@@ -420,6 +726,27 @@ class Database:
                     "ALTER TABLE live_clip_pipeline_jobs "
                     "ADD COLUMN stage TEXT NOT NULL DEFAULT 'queued'"
                 )
+            publication_package_columns = {
+                row["name"]
+                for row in self.connection.execute(
+                    "PRAGMA table_info(publication_packages)"
+                ).fetchall()
+            }
+            if "preview_asset_id" not in publication_package_columns:
+                self.connection.execute(
+                    "ALTER TABLE publication_packages ADD COLUMN preview_asset_id TEXT"
+                )
+            editorial_article_columns = {
+                row["name"]
+                for row in self.connection.execute(
+                    "PRAGMA table_info(editorial_articles)"
+                ).fetchall()
+            }
+            if "verification_mode" not in editorial_article_columns:
+                self.connection.execute(
+                    "ALTER TABLE editorial_articles ADD COLUMN "
+                    "verification_mode TEXT NOT NULL DEFAULT 'verified'"
+                )
             auth_user_columns = {
                 row["name"]
                 for row in self.connection.execute(
@@ -431,6 +758,41 @@ class Database:
                     "ALTER TABLE auth_users "
                     "ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0"
                 )
+
+    def _migrate_auth_role_constraint(self) -> None:
+        """Expand the legacy three-role CHECK without losing local accounts."""
+        with self.lock:
+            row = self.connection.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='auth_users'"
+            ).fetchone()
+            if row is None or "system_admin" in (row["sql"] or ""):
+                return
+            self.connection.execute("PRAGMA foreign_keys = OFF")
+            try:
+                with self.connection:
+                    self.connection.executescript(
+                        """
+                        ALTER TABLE auth_users RENAME TO auth_users_legacy;
+                        CREATE TABLE auth_users (
+                            username TEXT PRIMARY KEY,
+                            password_hash TEXT NOT NULL,
+                            role TEXT NOT NULL CHECK (role IN (
+                                'viewer', 'service', 'admin', 'manager', 'operator',
+                                'customer_service', 'system_admin'
+                            )),
+                            is_active INTEGER NOT NULL DEFAULT 1,
+                            token_version INTEGER NOT NULL DEFAULT 0,
+                            created_at TEXT NOT NULL,
+                            updated_at TEXT NOT NULL
+                        );
+                        INSERT INTO auth_users
+                        SELECT username,password_hash,role,is_active,token_version,created_at,updated_at
+                        FROM auth_users_legacy;
+                        DROP TABLE auth_users_legacy;
+                        """
+                    )
+            finally:
+                self.connection.execute("PRAGMA foreign_keys = ON")
 
 
 database = Database()

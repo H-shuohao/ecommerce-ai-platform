@@ -8,24 +8,30 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=200)
 
 
+BusinessRole = Literal[
+    "viewer", "service", "admin", "manager", "operator",
+    "customer_service", "system_admin",
+]
+
+
 class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str
     token_type: Literal["bearer"] = "bearer"
     expires_at: int
     refresh_expires_at: int
-    role: Literal["viewer", "service", "admin"]
+    role: BusinessRole
 
 
 class CreateAuthUserRequest(BaseModel):
     username: str = Field(min_length=1, max_length=100)
     password: str = Field(min_length=8, max_length=200)
-    role: Literal["viewer", "service", "admin"]
+    role: BusinessRole
 
 
 class AuthUserResponse(BaseModel):
     username: str
-    role: Literal["viewer", "service", "admin"]
+    role: BusinessRole
     is_active: bool
     created_at: str
     updated_at: str

@@ -1,4 +1,15 @@
 # syntax=docker/dockerfile:1.7
+FROM node:22-alpine AS frontend-build
+
+WORKDIR /build/frontend
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+
+COPY frontend/ ./
+RUN npm run build
+
+
 FROM python:3.13-slim
 
 ARG DEBIAN_MIRROR=https://mirrors.aliyun.com
@@ -22,6 +33,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     python -m pip install -r requirements.txt
 
 COPY . .
+COPY --from=frontend-build /build/web/workbench-dist ./web/workbench-dist
 
 EXPOSE 8000
 

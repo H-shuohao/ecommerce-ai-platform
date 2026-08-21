@@ -14,6 +14,10 @@ class Role(StrEnum):
     VIEWER = "viewer"
     SERVICE = "service"
     ADMIN = "admin"
+    MANAGER = "manager"
+    OPERATOR = "operator"
+    CUSTOMER_SERVICE = "customer_service"
+    SYSTEM_ADMIN = "system_admin"
 
 
 @dataclass(frozen=True)
@@ -48,7 +52,7 @@ def resolve_principal(
     bearer_token: str | None = None,
 ) -> Principal:
     if not settings.API_AUTH_ENABLED:
-        return Principal(name="local-development", role=Role.ADMIN)
+        return Principal(name="local-development", role=Role.SYSTEM_ADMIN)
 
     if bearer_token:
         if not settings.JWT_AUTH_ENABLED or not settings.JWT_SECRET:
@@ -127,6 +131,57 @@ def require_roles(*allowed_roles: Role):
     return authorize
 
 
-viewer_access = require_roles(Role.VIEWER, Role.SERVICE, Role.ADMIN)
-service_access = require_roles(Role.SERVICE, Role.ADMIN)
-admin_access = require_roles(Role.ADMIN)
+viewer_access = require_roles(
+    Role.VIEWER, Role.SERVICE, Role.ADMIN, Role.MANAGER, Role.OPERATOR,
+    Role.CUSTOMER_SERVICE, Role.SYSTEM_ADMIN,
+)
+service_access = require_roles(
+    Role.SERVICE, Role.ADMIN, Role.MANAGER, Role.OPERATOR,
+    Role.CUSTOMER_SERVICE, Role.SYSTEM_ADMIN,
+)
+admin_access = require_roles(Role.ADMIN, Role.SYSTEM_ADMIN)
+def business_write_access(principal: Principal = Depends(authenticate)) -> Principal:
+    """Business mutations are read-only for authenticated system admins.
+
+    Authentication-disabled local development keeps the documented administrator
+    convenience mode so the writable workflow remains testable on one machine.
+    """
+    if principal.name == "local-development" or principal.role in {
+        Role.ADMIN, Role.MANAGER, Role.OPERATOR,
+    }:
+        return principal
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="当前身份没有修改经营数据的权限",
+    )
+customer_service_access = require_roles(
+    Role.SERVICE, Role.ADMIN, Role.MANAGER, Role.CUSTOMER_SERVICE,
+    Role.SYSTEM_ADMIN,
+)
+system_admin_access = require_roles(Role.ADMIN, Role.SYSTEM_ADMIN)
+data_asset_access = require_roles(Role.ADMIN, Role.OPERATOR, Role.SYSTEM_ADMIN)
+analysis_access = require_roles(
+    Role.VIEWER, Role.SERVICE, Role.ADMIN, Role.MANAGER, Role.OPERATOR, Role.SYSTEM_ADMIN,
+)
+
+
+def business_review_access(principal: Principal = Depends(authenticate)) -> Principal:
+    if principal.name == "local-development" or principal.role in {
+        Role.ADMIN, Role.MANAGER, Role.OPERATOR,
+    }:
+        return principal
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="当前身份没有执行经营审核或内容写操作的权限",
+    )
+
+
+def analysis_execute_access(principal: Principal = Depends(authenticate)) -> Principal:
+    if principal.name == "local-development" or principal.role in {
+        Role.SERVICE, Role.ADMIN, Role.MANAGER, Role.OPERATOR,
+    }:
+        return principal
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="当前身份没有执行 AI 经营任务的权限",
+    )

@@ -92,3 +92,13 @@ class DeploymentConfigServiceTests(unittest.TestCase):
         self.assertFalse(result.passed)
         self.assertTrue(any("JWT_SECRET" in error for error in result.errors))
         self.assertTrue(any("数据库已有用户" in warning for warning in result.warnings))
+
+    def test_hotspot_schedule_requires_skill_and_image_provider(self) -> None:
+        environment = valid_environment()
+        environment["HOTSPOT_SCHEDULE_ENABLED"] = "true"
+
+        result = validate_deployment_config(environment, production=True)
+
+        self.assertFalse(result.passed)
+        self.assertTrue(any("HOTSPOT_SKILL_DIR" in error for error in result.errors))
+        self.assertTrue(any("IMAGE_MODEL_ID" in error for error in result.errors))

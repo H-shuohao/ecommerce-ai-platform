@@ -14,4 +14,7 @@ data/test-tmp
 .pytest_cache
 .mypy_cache
 .ruff_cache
+frontend/node_modules
+frontend/*.tsbuildinfo
+web/workbench-dist
 baseline-*.log

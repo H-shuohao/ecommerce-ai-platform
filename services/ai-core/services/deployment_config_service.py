@@ -132,6 +132,22 @@ def validate_deployment_config(
     elif not rate_limit_enabled:
         warnings.append("接口限流未启用，仅适合本地开发演示")
 
+    hotspot_schedule_enabled = _enabled(environment.get("HOTSPOT_SCHEDULE_ENABLED"))
+    if hotspot_schedule_enabled:
+        hotspot_missing = _missing(
+            environment,
+            (
+                "HOTSPOT_SKILL_DIR",
+                "IMAGE_API_ENDPOINT",
+                "IMAGE_API_KEY",
+                "IMAGE_MODEL_ID",
+            ),
+        )
+        if hotspot_missing:
+            errors.append("热点图文定时生产配置缺失: " + ", ".join(hotspot_missing))
+    else:
+        warnings.append("热点图文定时生产未启用，当前为只生成观察/人工触发模式")
+
     return DeploymentCheckResult(
         passed=not errors,
         errors=errors,

@@ -7,11 +7,13 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from app.api.agents import router as agents_router
 from app.api.auth import router as auth_router
+from app.api.backoffice import router as backoffice_router
 from app.api.commerce import router as commerce_router
 from app.api.content_agents import router as content_agents_router
 from app.api.debug import router as debug_router
 from app.api.data_platform import router as data_platform_router
 from app.api.evaluations import router as evaluations_router
+from app.api.editorial import router as editorial_router
 from app.api.health import router as health_router
 from app.api.live_clips import router as live_clips_router
 from app.api.media_assets import router as media_assets_router
@@ -19,14 +21,18 @@ from app.api.metrics import router as metrics_router
 from app.api.operations_agents import router as operations_agents_router
 from app.api.public import router as public_router
 from app.api.rtc import router as rtc_router
+from app.api.self_check import router as self_check_router
 from app.api.tools import router as tools_router
 from app.api.web import router as web_router
+from app.api.workbench import router as workbench_router
 from config import settings
 from pathlib import Path
 from app.mcp.server import commerce_mcp
 from app.core.security import (
     Role,
     admin_access,
+    analysis_access,
+    data_asset_access,
     resolve_principal,
     service_access,
     viewer_access,
@@ -42,7 +48,12 @@ from app.core.rate_limiting import enforce_rate_limit
 from fastapi.exceptions import RequestValidationError
 from services.content_job_service import content_job_service
 from services.live_clip_job_service import live_clip_job_service
+from services.editorial_pipeline_service import (
+    editorial_pipeline_service,
+    editorial_scheduler,
+)
 from services.deployment_config_service import validate_deployment_config
+from services.self_check_service import self_check_scheduler
 
 
 @asynccontextmanager
@@ -56,10 +67,16 @@ async def lifespan(app: FastAPI):
             )
     content_job_service.recover_incomplete()
     live_clip_job_service.recover_incomplete()
+    editorial_pipeline_service.recover_incomplete()
+    editorial_scheduler.start()
+    self_check_scheduler.start()
     try:
         async with commerce_mcp.session_manager.run():
             yield
     finally:
+        await self_check_scheduler.shutdown()
+        await editorial_scheduler.shutdown()
+        await editorial_pipeline_service.shutdown()
         await live_clip_job_service.shutdown()
         await content_job_service.shutdown()
 
@@ -71,6 +88,7 @@ OPENAPI_TAGS = [
     {"name": "Agent 工具", "description": "Agent 可发现和调用的业务工具。"},
     {"name": "业务 Agent", "description": "面向电商业务的 Agent 执行入口。"},
     {"name": "内容运营 Agent", "description": "内容生成与运营分析闭环。"},
+    {"name": "热点内容工作台", "description": "AI 热点采集、证据蒸馏、图文审核、头条发布包与效果回流。"},
 ]
 
 app = FastAPI(
@@ -103,7 +121,7 @@ async def protect_mcp_endpoint(request: Request, call_next):
                 content={"detail": error.detail},
                 headers=error.headers,
             )
-        if principal.role not in {Role.SERVICE, Role.ADMIN}:
+        if principal.role not in {Role.SERVICE, Role.ADMIN, Role.SYSTEM_ADMIN}:
             return JSONResponse(
                 status_code=status.HTTP_403_FORBIDDEN,
                 content={"detail": "当前身份没有访问 MCP 的权限"},
@@ -124,23 +142,35 @@ app.middleware("http")(observe_request)
 app.include_router(health_router)
 app.include_router(public_router)
 app.include_router(auth_router)
+app.include_router(backoffice_router)
+app.include_router(self_check_router)
 app.include_router(debug_router, dependencies=[Depends(service_access)])
 app.include_router(rtc_router, dependencies=[Depends(service_access)])
 app.include_router(commerce_router, dependencies=[Depends(viewer_access)])
 app.include_router(tools_router, dependencies=[Depends(viewer_access)])
 app.include_router(agents_router, dependencies=[Depends(service_access)])
 app.include_router(content_agents_router, dependencies=[Depends(service_access)])
-app.include_router(operations_agents_router)
+app.include_router(operations_agents_router, dependencies=[Depends(analysis_access)])
+app.include_router(editorial_router, dependencies=[Depends(analysis_access)])
 app.include_router(evaluations_router, dependencies=[Depends(admin_access)])
-app.include_router(data_platform_router, dependencies=[Depends(admin_access)])
-app.include_router(media_assets_router, dependencies=[Depends(service_access)])
+app.include_router(data_platform_router, dependencies=[Depends(data_asset_access)])
+app.include_router(media_assets_router, dependencies=[Depends(data_asset_access)])
 app.include_router(live_clips_router, dependencies=[Depends(service_access)])
 app.include_router(metrics_router)
+app.include_router(workbench_router)
 app.include_router(web_router)
 app.mount(
     "/static",
     StaticFiles(directory=Path(__file__).resolve().parent / "web" / "static"),
     name="static",
+)
+app.mount(
+    "/workbench-assets",
+    StaticFiles(
+        directory=Path(__file__).resolve().parent / "web" / "workbench-dist",
+        check_dir=False,
+    ),
+    name="workbench-assets",
 )
 app.mount("/mcp", commerce_mcp.streamable_http_app(), name="commerce-mcp")
 

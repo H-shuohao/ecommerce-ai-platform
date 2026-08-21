@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app.core.security import admin_access, service_access, viewer_access
+from app.core.security import analysis_execute_access, business_review_access, viewer_access
 from app.schemas.operations import (
     OperationsAnalysis,
     OperationsAnalysisRequest,
@@ -23,7 +23,7 @@ router = APIRouter(prefix="/api/v1/agents/operations", tags=["内容运营 Agent
     "/demo/reset",
     response_model=OperationsDemoResetResponse,
     summary="清空运营闭环演示数据",
-    dependencies=[Depends(admin_access)],
+    dependencies=[Depends(business_review_access)],
 )
 async def reset_operations_demo(
     request: OperationsDemoResetRequest,
@@ -36,7 +36,7 @@ async def reset_operations_demo(
     "/analyses",
     response_model=OperationsAnalysis,
     summary="运行确定性指标与Agent运营分析",
-    dependencies=[Depends(service_access)],
+    dependencies=[Depends(analysis_execute_access)],
 )
 async def create_operations_analysis(
     request: OperationsAnalysisRequest,
@@ -78,7 +78,7 @@ async def get_operations_analysis(analysis_id: str) -> OperationsAnalysis:
     "/analyses/{analysis_id}/review",
     response_model=OperationsReviewResponse,
     summary="人工审核运营建议并创建行动任务",
-    dependencies=[Depends(admin_access)],
+    dependencies=[Depends(business_review_access)],
 )
 async def review_operations_analysis(
     analysis_id: str,
@@ -118,7 +118,7 @@ async def list_operations_tasks(
     "/tasks/{task_id}",
     response_model=OperationsTask,
     summary="更新运营任务状态",
-    dependencies=[Depends(admin_access)],
+    dependencies=[Depends(business_review_access)],
 )
 async def update_operations_task(
     task_id: str,
@@ -140,7 +140,7 @@ async def update_operations_task(
     "/tasks/{task_id}/complete",
     response_model=OperationsTask,
     summary="完成任务并对比新数据版本效果",
-    dependencies=[Depends(admin_access)],
+    dependencies=[Depends(business_review_access)],
 )
 async def complete_operations_task(
     task_id: str,

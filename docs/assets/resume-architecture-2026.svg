@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1000" viewBox="0 0 1800 1000" role="img" aria-labelledby="title desc">
+  <title id="title">电商生态 AI Agent 平台八模块协同架构</title>
+  <desc id="desc">一个由三个业务 Agent、Agent Runtime、MCP、数据中台、素材中心以及评测与可观测模块组成的协同平台。公网部署能力作为安全边界，不作为第九个模块。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F8FBFF"/>
+      <stop offset="1" stop-color="#EEF4FC"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#15345F" flood-opacity="0.11"/>
+    </filter>
+    <marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#345D93"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#2F7D5A"/>
+    </marker>
+    <marker id="arrow-purple" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#7656A8"/>
+    </marker>
+    <style>
+      text { font-family: "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; }
+      .title { font-size: 40px; font-weight: 700; fill: #173A67; }
+      .subtitle { font-size: 22px; fill: #5C6F88; }
+      .layer { font-size: 20px; font-weight: 700; fill: #59708E; letter-spacing: 1px; }
+      .box-title { font-size: 27px; font-weight: 700; }
+      .box-text { font-size: 24px; fill: #34465C; }
+      .chip { font-size: 21px; font-weight: 600; fill: #29435F; }
+      .flow-label { font-size: 20px; font-weight: 600; fill: #4F6480; }
+      .boundary { font-size: 18px; font-weight: 700; fill: #315680; }
+    </style>
+  </defs>
+
+  <rect width="1800" height="1000" fill="url(#bg)"/>
+  <rect x="28" y="24" width="1744" height="952" rx="28" fill="none" stroke="#8FA9C8" stroke-width="2.5" stroke-dasharray="9 7"/>
+  <rect x="1260" y="37" width="476" height="38" rx="19" fill="#E3ECF8"/>
+  <text x="1498" y="62" text-anchor="middle" class="boundary">部署与安全边界：Docker · Nginx · 认证限额 · 备份</text>
+
+  <text x="58" y="70" class="title">电商生态 AI Agent 平台</text>
+  <text x="58" y="103" class="subtitle">一个平台 · 八个协同模块 · 模型负责理解与规划，工具和数据提供事实，人工把控高风险决策</text>
+
+  <text x="58" y="150" class="layer">接入与展示</text>
+  <g filter="url(#shadow)">
+    <rect x="190" y="123" width="245" height="62" rx="20" fill="#FFFFFF" stroke="#B7C7DA" stroke-width="2"/>
+    <rect x="460" y="123" width="245" height="62" rx="20" fill="#FFFFFF" stroke="#B7C7DA" stroke-width="2"/>
+    <rect x="730" y="123" width="245" height="62" rx="20" fill="#FFFFFF" stroke="#B7C7DA" stroke-width="2"/>
+    <rect x="1000" y="123" width="245" height="62" rx="20" fill="#FFFFFF" stroke="#B7C7DA" stroke-width="2"/>
+    <rect x="1270" y="123" width="245" height="62" rx="20" fill="#FFFFFF" stroke="#B7C7DA" stroke-width="2"/>
+  </g>
+  <text x="312" y="162" text-anchor="middle" class="chip">Web 对话 Demo</text>
+  <text x="582" y="162" text-anchor="middle" class="chip">公网脱敏展示</text>
+  <text x="852" y="162" text-anchor="middle" class="chip">REST / Swagger</text>
+  <text x="1122" y="162" text-anchor="middle" class="chip">RTC 语音入口</text>
+  <text x="1392" y="162" text-anchor="middle" class="chip">MCP Client</text>
+
+  <path d="M312 185 V220 H1440" fill="none" stroke="#345D93" stroke-width="3"/>
+  <path d="M582 185 V220" fill="none" stroke="#345D93" stroke-width="3"/>
+  <path d="M852 185 V220" fill="none" stroke="#345D93" stroke-width="3"/>
+  <path d="M1122 185 V220" fill="none" stroke="#345D93" stroke-width="3"/>
+  <path d="M360 220 V245" fill="none" stroke="#345D93" stroke-width="3" marker-end="url(#arrow-blue)"/>
+  <path d="M900 220 V245" fill="none" stroke="#345D93" stroke-width="3" marker-end="url(#arrow-blue)"/>
+  <path d="M1440 220 V245" fill="none" stroke="#345D93" stroke-width="3" marker-end="url(#arrow-blue)"/>
+  <path d="M1392 185 V215 H1735 V557 H1680" fill="none" stroke="#345D93" stroke-width="3" marker-end="url(#arrow-blue)"/>
+
+  <text x="58" y="278" class="layer">业务层</text>
+  <g filter="url(#shadow)">
+    <rect x="120" y="245" width="480" height="170" rx="24" fill="#FFF8ED" stroke="#D99027" stroke-width="3"/>
+    <rect x="660" y="245" width="480" height="170" rx="24" fill="#FFF8ED" stroke="#D99027" stroke-width="3"/>
+    <rect x="1200" y="245" width="480" height="170" rx="24" fill="#FFF8ED" stroke="#D99027" stroke-width="3"/>
+  </g>
+  <text x="155" y="292" class="box-title" fill="#A55E0D">模块 2｜售前咨询 Agent</text>
+  <text x="155" y="332" class="box-text">商品 / 库存 / 订单工具</text>
+  <text x="155" y="365" class="box-text">RAG 知识 · 多轮指代 · 流式回答</text>
+
+  <text x="695" y="292" class="box-title" fill="#A55E0D">模块 5｜内容运营 Agent</text>
+  <text x="695" y="332" class="box-text">多平台文案 · 合规检查 · 人工审核</text>
+  <text x="695" y="365" class="box-text">运营指标解释 → 建议 → 任务 → 复盘</text>
+
+  <text x="1235" y="292" class="box-title" fill="#A55E0D">模块 4｜直播切片 Agent</text>
+  <text x="1235" y="332" class="box-text">ASR 转写 · LLM 高光规划</text>
+  <text x="1235" y="365" class="box-text">FFmpeg 裁剪 · 断点续跑 · 成片登记</text>
+
+  <path d="M360 415 V485" fill="none" stroke="#345D93" stroke-width="3" marker-end="url(#arrow-blue)"/>
+  <path d="M900 415 V460 H760 V485" fill="none" stroke="#345D93" stroke-width="3" marker-end="url(#arrow-blue)"/>
+  <path d="M1440 415 V460 H1160 V485" fill="none" stroke="#345D93" stroke-width="3" marker-end="url(#arrow-blue)"/>
+
+  <text x="58" y="515" class="layer">公共层</text>
+  <g filter="url(#shadow)">
+    <rect x="120" y="485" width="1040" height="145" rx="24" fill="#EDF4FE" stroke="#3F6FA8" stroke-width="3"/>
+    <rect x="1200" y="485" width="480" height="145" rx="24" fill="#EDF4FE" stroke="#3F6FA8" stroke-width="3"/>
+  </g>
+  <text x="155" y="532" class="box-title" fill="#245483">模块 1｜Agent Runtime</text>
+  <text x="155" y="572" class="box-text">Agent Loop · ToolRegistry · 会话 / NDJSON 流式响应</text>
+  <text x="155" y="605" class="box-text">终止协议 · 超时重试 · 重复调用保护 · Run / 工具轨迹</text>
+
+  <text x="1235" y="532" class="box-title" fill="#245483">模块 6｜MCP 共享层</text>
+  <text x="1235" y="572" class="box-text">5 Tools · 1 Resource · 1 Prompt</text>
+  <text x="1235" y="605" class="box-text">标准协议发现、读取与复用平台能力</text>
+  <path d="M1200 557 H1168" fill="none" stroke="#345D93" stroke-width="3" marker-end="url(#arrow-blue)"/>
+
+  <text x="58" y="700" class="layer">数据层</text>
+  <g filter="url(#shadow)">
+    <rect x="120" y="670" width="700" height="145" rx="24" fill="#EFF9F3" stroke="#3E8A64" stroke-width="3"/>
+    <rect x="860" y="670" width="520" height="145" rx="24" fill="#EFF9F3" stroke="#3E8A64" stroke-width="3"/>
+    <rect x="1420" y="670" width="260" height="145" rx="24" fill="#F4F6F9" stroke="#7A899B" stroke-width="2.5"/>
+  </g>
+  <text x="155" y="717" class="box-title" fill="#286C4A">模块 3｜轻量 AI 数据中台</text>
+  <text x="155" y="757" class="box-text">商品 + 运营数据 · 8 项质量规则 · Staging</text>
+  <text x="155" y="790" class="box-text">发布门禁 · 人工激活 · 版本回滚 · 缓存失效</text>
+
+  <text x="895" y="717" class="box-title" fill="#286C4A">模块 7｜多模态素材中心</text>
+  <text x="895" y="757" class="box-text">image / video / text · 来源关系</text>
+  <text x="895" y="790" class="box-text">签名校验 · SHA-256 去重 · 本地持久化</text>
+
+  <text x="1550" y="717" text-anchor="middle" class="box-title" fill="#526375">外部能力</text>
+  <text x="1550" y="757" text-anchor="middle" class="box-text">LLM · RAG · ASR</text>
+  <text x="1550" y="790" text-anchor="middle" class="box-text">业务工具 · FFmpeg</text>
+
+  <path d="M470 670 V645 H500 V630" fill="none" stroke="#2F7D5A" stroke-width="3" marker-end="url(#arrow-green)"/>
+  <path d="M1120 670 V645 H950 V630" fill="none" stroke="#2F7D5A" stroke-width="3" marker-end="url(#arrow-green)"/>
+  <path d="M1420 742 H1390 V610 H1160" fill="none" stroke="#7A899B" stroke-width="2.5" marker-end="url(#arrow-blue)"/>
+
+  <text x="58" y="875" class="layer">质量层</text>
+  <g filter="url(#shadow)">
+    <rect x="120" y="845" width="1560" height="100" rx="24" fill="#F4F0FB" stroke="#7656A8" stroke-width="3"/>
+  </g>
+  <text x="155" y="888" class="box-title" fill="#61448E">模块 8｜评测与运行可观测</text>
+  <text x="155" y="923" class="box-text">固定评测集 · Run 轨迹 · HTTP 指标 · Prometheus / Grafana · Alertmanager / Webhook · 运营降级与复盘证据</text>
+  <path d="M1450 845 V825 H1710 V330 H1680" fill="none" stroke="#7656A8" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#arrow-purple)"/>
+  <path d="M760 845 H42 V557 H120" fill="none" stroke="#7656A8" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#arrow-purple)"/>
+</svg>

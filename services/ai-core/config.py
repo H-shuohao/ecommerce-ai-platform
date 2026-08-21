@@ -158,6 +158,54 @@ class Config:
         OPS_MIN_INVENTORY_DAYS,
         float(os.getenv("OPS_MAX_INVENTORY_DAYS", "60")),
     )
+    HOTSPOT_SKILL_DIR = os.getenv("HOTSPOT_SKILL_DIR", "").strip()
+    HOTSPOT_PYTHON = os.getenv("HOTSPOT_PYTHON", "").strip()
+    HOTSPOT_DATA_DIR = os.getenv(
+        "HOTSPOT_DATA_DIR",
+        str(Path(__file__).resolve().parent / "data" / "editorial-runs"),
+    )
+    HOTSPOT_SCHEDULE_ENABLED = os.getenv(
+        "HOTSPOT_SCHEDULE_ENABLED", "false"
+    ).strip().lower() in {"1", "true", "yes", "on"}
+    HOTSPOT_TIMEZONE = os.getenv("HOTSPOT_TIMEZONE", "Asia/Shanghai").strip()
+    HOTSPOT_SCHEDULE_SLOTS = tuple(
+        slot.strip()
+        for slot in os.getenv("HOTSPOT_SCHEDULE_SLOTS", "09:30,15:30").split(",")
+        if slot.strip()
+    )
+    HOTSPOT_SCHEDULE_TOPIC = (
+        os.getenv("HOTSPOT_SCHEDULE_TOPIC", "AI行业热点").strip()
+        or "AI行业热点"
+    )
+    HOTSPOT_MIN_SCORE = max(0.0, float(os.getenv("HOTSPOT_MIN_SCORE", "55")))
+    HOTSPOT_MIN_CONFIDENCE = max(
+        0.0, float(os.getenv("HOTSPOT_MIN_CONFIDENCE", "40"))
+    )
+    HOTSPOT_OBSERVATION_MIN_SCORE = max(
+        0.0, float(os.getenv("HOTSPOT_OBSERVATION_MIN_SCORE", "50"))
+    )
+    HOTSPOT_OBSERVATION_MIN_ITEMS = max(
+        1, int(os.getenv("HOTSPOT_OBSERVATION_MIN_ITEMS", "1"))
+    )
+    HOTSPOT_DOUYIN_CANDIDATE_SHARE = min(
+        1.0,
+        max(0.0, float(os.getenv("HOTSPOT_DOUYIN_CANDIDATE_SHARE", "0.67"))),
+    )
+    HOTSPOT_DOUYIN_TREND_MIN_ITEMS = max(
+        2, int(os.getenv("HOTSPOT_DOUYIN_TREND_MIN_ITEMS", "3"))
+    )
+    HOTSPOT_DOUYIN_EXPORT_DIR = os.getenv(
+        "HOTSPOT_DOUYIN_EXPORT_DIR", ""
+    ).strip()
+    IMAGE_API_ENDPOINT = os.getenv("IMAGE_API_ENDPOINT", "").strip()
+    IMAGE_API_KEY = os.getenv("IMAGE_API_KEY", "").strip()
+    IMAGE_MODEL_ID = os.getenv("IMAGE_MODEL_ID", "").strip()
+    IMAGE_API_TIMEOUT_SECONDS = max(
+        1.0, float(os.getenv("IMAGE_API_TIMEOUT_SECONDS", "90"))
+    )
+    EDITORIAL_MAX_CSV_MB = max(
+        1, int(os.getenv("EDITORIAL_MAX_CSV_MB", "2"))
+    )
 
     VOLC_AK = os.getenv("VOLC_ACCESS_KEY")
     VOLC_SK = os.getenv("VOLC_SECRET_KEY")

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小懒 AI · 热点编辑部</title>
+    <link rel="stylesheet" href="/static/editorial.css?v=20260816-4" />
+  </head>
+  <body>
+    <main class="desk">
+      <header class="masthead">
+        <div class="brand-lockup">
+          <p class="kicker">LAZY CAT · VERIFIED SIGNAL DESK</p>
+          <h1>热点编辑部</h1>
+          <p class="lede">让热度负责发现，让原始证据负责定稿。</p>
+        </div>
+        <div class="session-tools">
+          <label for="api-key">本次会话 API Key</label>
+          <div><input id="api-key" type="password" autocomplete="off" placeholder="未开启认证时留空" /><button id="save-key" type="button">应用</button></div>
+        </div>
+      </header>
+
+      <div class="signal-tape" aria-label="工作流状态">
+        <span>人工采集不限次数</span><i></i><span>7天检索 · 48小时优先</span><i></i><span>≥50分可生成观察稿</span><i></i><span>逐步审核 · 人工发布</span>
+      </div>
+
+      <div id="notice" class="notice" role="status" aria-live="polite">正在连接编辑台…</div>
+
+      <section class="desk-grid">
+        <aside class="signal-column">
+          <section class="module run-module">
+            <header><div><p class="folio">01 / SIGNAL INTAKE</p><h2>采集班次</h2></div><button id="trigger-run" class="accent" type="button">采集热点</button></header>
+            <div class="topic-control">
+              <label for="hotspot-topic">本轮采集主题</label>
+              <input id="hotspot-topic" list="hotspot-presets" maxlength="100" value="AI行业热点" autocomplete="off" />
+              <datalist id="hotspot-presets">
+                <option value="AI行业热点"></option>
+                <option value="AI大模型发布与更新"></option>
+                <option value="AI产品新功能上线"></option>
+                <option value="开源大模型与GitHub Release"></option>
+                <option value="AI公司融资收购合作"></option>
+                <option value="AI论文技术突破与政策"></option>
+                <option value="科技数码"></option>
+                <option value="商业财经"></option>
+                <option value="消费生活"></option>
+                <option value="职场教育"></option>
+                <option value="社会民生"></option>
+                <option value="全网热点"></option>
+              </datalist>
+              <small>可输入任意领域或具体事件；人工采集不限次数。采集完成后由你选择热点，系统不会自动写稿。</small>
+            </div>
+            <p class="module-note">事实稿仍需独立来源和官方页；人工选题达到50分且有可追溯链接，即可生成明确标注“尚未获得官方确认”的待核验观察稿。</p>
+            <div id="run-list" class="run-list"><div class="empty">暂无运行记录</div></div>
+          </section>
+
+          <section class="module candidate-module">
+            <header><div><p class="folio">02 / SHORTLIST</p><h2>候选热点</h2></div><span id="candidate-count" class="count">0</span></header>
+            <div id="candidate-list" class="candidate-list"><div class="empty">等待采集结果</div></div>
+            <div id="candidate-action" class="candidate-action" hidden>
+              <strong id="candidate-action-title">已选择热点</strong>
+              <p id="candidate-action-help">确认后调用文本大模型生成文章。</p>
+              <div class="candidate-action-buttons">
+                <button id="candidate-generate-article" class="accent" type="button">调用 LLM 生成文章</button>
+                <button id="candidate-research" class="outline" type="button" hidden>继续追证这个热点</button>
+              </div>
+            </div>
+          </section>
+        </aside>
+
+        <section class="editor-column">
+          <section class="module article-module">
+            <header class="article-head">
+              <div><p class="folio">03 / EDITORIAL</p><h2 id="article-heading">文章审稿台</h2></div>
+              <div id="article-status" class="state-pill">未选择</div>
+            </header>
+            <div id="article-empty" class="article-empty"><strong>选择一篇候选稿件</strong><span id="article-empty-help">这里会展示标题、正文、证据和合规检查。</span><button id="generate-candidate-article" class="accent" type="button" hidden>生成文章</button></div>
+            <form id="article-form" hidden>
+              <div id="verification-banner" class="verification-banner" hidden></div>
+              <div class="title-choice"><label for="selected-title">采用标题（今日头条最多30字）</label><select id="selected-title"></select></div>
+              <label>摘要<textarea id="article-summary" rows="4"></textarea></label>
+              <label>正文（Markdown）<textarea id="article-body" class="body-editor" rows="24"></textarea></label>
+              <label>标签（英文逗号分隔）<input id="article-tags" /></label>
+              <div class="editor-actions"><button class="ink" type="submit">保存并重新送审</button><button id="approve-article" class="accent" type="button">批准文章</button><button id="request-changes" class="outline danger" type="button">要求修改</button><button class="outline adapt-article" data-platform="wechat" type="button">生成公众号稿</button><button class="outline adapt-article" data-platform="baijiahao" type="button">生成百家号稿</button></div>
+            </form>
+            <section id="publish-preview" class="publish-preview" hidden>
+              <header class="paste-rail">
+                <div><p class="folio">EDITORIAL PROOF</p><h3>文章排版校样</h3><p id="preview-stats">—</p></div>
+                <span class="proof-note">编辑保存后自动更新</span>
+              </header>
+              <article class="formatted-article">
+                <h1 id="formatted-title"></h1>
+                <p id="formatted-summary" class="formatted-summary"></p>
+                <div id="formatted-body"></div>
+                <p id="formatted-tags" class="formatted-tags"></p>
+              </article>
+            </section>
+          </section>
+
+          <section class="proof-grid">
+            <section class="module evidence-module">
+              <header><div><p class="folio">EVIDENCE CARDS</p><h2>可核验来源</h2></div><span id="confidence-score" class="count">—</span></header>
+              <div id="evidence-list" class="evidence-list"><div class="empty">选择文章后查看证据</div></div>
+            </section>
+            <section class="module compliance-module">
+              <header><div><p class="folio">COMPLIANCE GATE</p><h2>合规检查</h2></div></header>
+              <div id="compliance-result" class="empty">尚未检查</div>
+            </section>
+          </section>
+        </section>
+      </section>
+
+      <section class="module image-module">
+        <header><div><p class="folio">04 / VISUAL DESK</p><h2>内容驱动配图</h2></div><div class="image-head-actions"><span id="image-provider-status" class="provider-status">检查生成器…</span><button id="plan-images" class="outline" type="button">分析配图方案</button><button id="approve-image-plan" class="ink" type="button" hidden>批准方案</button><button id="generate-images" class="outline" type="button">生成方案中的图片</button></div></header>
+        <p class="module-note">封面固定生成；正文由大模型先总结全文，再判断哪些小节真正需要图片，数量可以是 0–3 张。方案须人工确认后才会调用图片 API。</p>
+        <div id="image-plan-summary" class="image-plan-summary"><strong>尚未分析配图方案</strong><p>先完成文章内容，再点击“分析配图方案”。</p></div>
+        <div id="image-strip" class="image-strip"><div class="empty span-all">选择文章后管理配图</div></div>
+      </section>
+
+      <section class="module delivery-module">
+        <header>
+          <div><p class="folio">05 / FINAL DRAFT</p><h2>今日头条成稿</h2></div>
+          <span class="manual-badge">复制、下载、人工发布</span>
+        </header>
+        <div id="delivery-readiness" class="delivery-readiness">
+          <strong>尚未形成可交付成稿</strong>
+          <p>正文、配图方案以及方案中要求的图片全部审核通过后，这里会生成最终稿。</p>
+        </div>
+        <div id="delivery-result" hidden>
+          <div class="delivery-actions">
+            <div><span>交付方式</span><strong>标题单独复制，正文保留配图位置，图片下载后人工上传。</strong></div>
+            <div class="copy-actions"><button id="delivery-copy-title" class="outline" type="button">复制标题</button><button id="delivery-copy-rich" class="ink" type="button">复制富文本正文</button><button id="delivery-copy-all" class="outline" type="button">复制纯文本全稿</button><button id="delivery-download" class="accent" type="button">下载完整成稿包</button></div>
+          </div>
+          <article class="delivery-paper">
+            <figure id="delivery-cover" class="delivery-cover"></figure>
+            <p class="delivery-kicker">AI调查员——小懒 · 今日头条候选稿</p>
+            <h1 id="delivery-title"></h1>
+            <p id="delivery-summary" class="formatted-summary"></p>
+            <div id="delivery-body"></div>
+            <p id="delivery-tags" class="formatted-tags"></p>
+          </article>
+          <section class="delivery-assets">
+            <header><div><p class="folio">IMAGE ORDER</p><h3>配图下载顺序</h3></div><span>01 封面 · 其余按正文位置排列</span></header>
+            <div id="delivery-images" class="delivery-image-grid"></div>
+          </section>
+          <div class="manual-flow"><strong>人工发布只需三步</strong><span>① 复制标题和正文</span><span>② 按标记上传对应图片</span><span>③ 在今日头条预览并人工发布</span></div>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="workbench-dialog" class="workbench-dialog">
+      <form id="dialog-form">
+        <p class="folio">MANUAL CHECK</p>
+        <h2 id="dialog-title">请确认</h2>
+        <p id="dialog-message"></p>
+        <label id="dialog-input-wrap" hidden><span id="dialog-label">说明</span><textarea id="dialog-input" rows="4"></textarea></label>
+        <div class="dialog-actions"><button id="dialog-cancel" class="outline" type="button">取消</button><button id="dialog-confirm" class="accent" type="submit">确认</button></div>
+      </form>
+    </dialog>
+    <script src="/static/editorial.js?v=20260818-05" defer></script>
+  </body>
+</html>

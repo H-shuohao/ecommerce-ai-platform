@@ -64,10 +64,9 @@ class OperationsApiTests(unittest.TestCase):
             database.connection.execute("DELETE FROM operations_staging")
 
     def test_operations_dashboard_is_available(self) -> None:
-        response = self.client.get("/operations")
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("运营分析台", response.text)
-        self.assertIn("演示环境维护", response.text)
+        response = self.client.get("/operations", follow_redirects=False)
+        self.assertEqual(response.status_code, 307)
+        self.assertEqual(response.headers["location"], "/workbench/analytics")
 
         script = self.client.get("/static/operations.js?v=20260812-2")
         self.assertEqual(script.status_code, 200)
